@@ -34,10 +34,17 @@ def restore(row,device):
     return PreparedAudioResponse(AudioRow(**row['row']),tree(row['target'],device),tree(row['neutral'],device))
 def to_device(prepared,device):return[restore(dump(item),device)for item in prepared]
 
-def origins_valid(origins,prepared,config,scope):
-    if not isinstance(origins,list)or len(origins)!=len(prepared):raise ValueError('each completed target needs original origins')
+def origins_valid(origins, row_count, config, scope):
+    expected_scope = {'cpu-fixture': 'synthetic-software-only', 'native2048': 'completed-native'}[config['lane']]
+    if scope != expected_scope:
+        raise ValueError(f"teacher scope must be {expected_scope} for the {config['lane']} lane")
+    if (type(row_count) is not int or not 2 <= row_count <= 512
+            or not isinstance(origins, list) or len(origins) != row_count):
+        raise ValueError('each completed target needs original origins')
     for row in origins:
-        if(not isinstance(row,dict)or row.get('scope')!=scope or row.get('complete_prepared_output')is not True
+        if not isinstance(row, dict) or row.get('scope') != scope:
+            raise ValueError('teacher origin scope differs from its cache')
+        if(row.get('complete_prepared_output')is not True
             or row.get('teacher_identity')!=teacher_identity(config)or not isinstance(row.get('whole_output_files'),list)or not row['whole_output_files']
             or not isinstance(row.get('source_files'),list)or not row['source_files']):raise ValueError('authenticated complete native/source/token-context origins required')
         for record in row['whole_output_files']+row['source_files']:file_record(record)
@@ -46,8 +53,7 @@ def origins_valid(origins,prepared,config,scope):
 def save_prepared_cache(path,*,config,prepared,teacher_origins,cache_id,scope,owner_admission):
     from .api import configuration
     config=configuration(config);ownership.guard();validate_prepared(prepared,config)
-    if scope not in('completed-native','synthetic-software-only')or config['lane']=='native2048'and scope!='completed-native':raise ValueError('synthetic fixture is not native availability/qualification')
-    origins_valid(teacher_origins,prepared,config,scope)
+    origins_valid(teacher_origins,len(prepared),config,scope)
     if not isinstance(cache_id,str)or not cache_id.strip()or not callable(owner_admission):raise ValueError('cache ID and authenticating owner required')
     request=dict(operation='serialize-completed-cache',profile=PROFILE,cache_id=cache_id,scope=scope,teacher_identity=teacher_identity(config),teacher_origins=teacher_origins,model_or_teacher_calls=0)
     if owner_admission(request)is not True:raise ValueError('owner must authenticate actual completed outputs and original token/packing/base provenance')
@@ -58,10 +64,11 @@ def load_cache(pin,*,config):
     packet=read_packet(pin)
     keys={'schema','profile','cache_id','scope','teacher_identity','teacher_origins','original_sources','serializer_source','rows','conditions','complete','model_or_teacher_calls'}
     if(not isinstance(packet,dict)or set(packet)!=keys or packet['schema']!=SCHEMA or packet['profile']!=PROFILE
-        or packet['complete']is not True or packet['model_or_teacher_calls']!=0 or packet['scope']not in('completed-native','synthetic-software-only')
-        or config['lane']=='native2048'and packet['scope']!='completed-native' or packet['teacher_identity']!=teacher_identity(config)
+        or packet['complete']is not True or packet['model_or_teacher_calls']!=0
+        or packet['teacher_identity']!=teacher_identity(config)
         or packet['original_sources']!=ownership.sources()['original']or packet['serializer_source']!=source_record(__file__)):raise ValueError('exact completed cache/native/lane/Source required; no old-cohort migration')
-    prepared=[restore(x,'cpu')for x in packet['rows']];validate_prepared(prepared,config);origins_valid(packet['teacher_origins'],prepared,config,packet['scope'])
+    origins_valid(packet['teacher_origins'], len(packet['rows']), config, packet['scope'])
+    prepared=[restore(x,'cpu')for x in packet['rows']];validate_prepared(prepared,config)
     if not equal(audio_conditions(prepared),packet['conditions']):raise ValueError('original audio_conditions mismatch')
     identity={k:packet[k]for k in('schema','profile','cache_id','scope','teacher_identity','teacher_origins','original_sources','serializer_source')}
     identity.update(whole_file=dict(path=pin.path,bytes=pin.bytes,sha256=pin.sha256),row_count=len(prepared),response_shape=[1,config['width']],game_response_scale=1.0)

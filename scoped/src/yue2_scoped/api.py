@@ -5,7 +5,7 @@ from pathlib import Path
 import hashlib,torch
 from particle_sliders.engine import ConditionalParticleGAN
 from . import PROFILE,ownership,policy
-from .cache import load_cache,to_device,teacher_identity
+from .cache import load_cache,origins_valid,to_device,teacher_identity
 from .util import canonical,equal,new_directory,read_packet,save_packet,write_json
 FULL_SCHEMA='YuE2-explicit-cached-scoped-FULL-v1'
 RAW_SCHEMA='YuE2-explicit-cached-scoped-RAW-v1'
@@ -145,6 +145,9 @@ class Inference(NativeOwner):
             or type(packet['completed_steps'])is not int or packet['completed_steps']<0 or not callable(component_factory)or not callable(owner_admission)):raise ValueError('exact typed new RAW with actual owner required')
         self.runtime_identity=ownership.guard();self.config=configuration(packet['options']['config']);self.options=dict(config=self.config,constructor=CONSTRUCTOR);self.sources=ownership.sources()
         if(packet['options']!=self.options or packet['sources']!=self.sources or packet['cache_identity']['teacher_identity']!=teacher_identity(self.config)or packet['completed_steps']>self.config['steps']):raise ValueError('exact source/lane/config/cache/update identity required')
+        cache_identity = packet['cache_identity']
+        origins_valid(cache_identity.get('teacher_origins'), cache_identity.get('row_count'),
+                      self.config, cache_identity.get('scope'))
         construction=policy.Construction('inference',packet['cohort_id'],hashlib.sha256(canonical(self.options).encode()).hexdigest());policy.validate_receipt(packet['initialization'],construction,self.options,self.sources)
         self.initialization=deepcopy(packet['initialization'])
         request=dict(operation='inference',profile=PROFILE,cohort_id=packet['cohort_id'],options=deepcopy(self.options),completed_cache_metadata_only=deepcopy(packet['cache_identity']),new_teacher_or_tokenizer_calls=0,fresh_PG_initialization_calls=0,ema_decay=None)
