@@ -108,13 +108,37 @@ def _release(path):
     }
 
 
+def raw_cohort(packet):
+    """Compare exact loaded model weights while preserving each source's training seed."""
+    spec = packet["specification"]
+    identity = spec["identity"]
+    model = identity["model"]
+    config = spec["configuration"]
+    if (
+        not isinstance(model.get("frozen_base_sha256"), str)
+        or len(model["frozen_base_sha256"]) != 64
+        or model.get("base_seed") != config.get("base_seed")
+    ):
+        raise ValueError(
+            "YuE2 RAW must identify its frozen model and consistent source seed"
+        )
+    return {
+        **spec,
+        "configuration": {k: v for k, v in config.items() if k != "base_seed"},
+        "identity": {
+            **identity,
+            "model": {k: v for k, v in model.items() if k != "base_seed"},
+        },
+    }
+
+
 def validate(path, model):
     if model != MODEL:
         raise ValueError("Expected the YuE2 3B family")
     if is_raw(path):
         from particle_slider_merging.native import raw_identity
 
-        return raw_identity(path, BACKENDS)
+        return raw_identity(path, BACKENDS, identity=raw_cohort)
     return _release(path)
 
 
@@ -232,6 +256,7 @@ def open_merged(artifact, *, options=None, operation="response", **request):
             install=install_routed_union,
             options=options,
             operation=operation,
+            identity=raw_cohort,
             **request,
         )
     if operation != "response":

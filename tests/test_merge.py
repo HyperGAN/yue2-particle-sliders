@@ -73,3 +73,27 @@ def test_published_signed_merge_keeps_every_target_and_restores_base(tmp_path):
                 )
     assert all("forward" not in vars(layer) for layer in targets)
     torch.testing.assert_close(sample(), base, rtol=0, atol=0)
+
+
+def test_raw_seed_identity_requires_the_same_frozen_model():
+    from yue2_sliders.merge import raw_cohort
+
+    def packet(seed, digest):
+        return {
+            "specification": {
+                "configuration": {
+                    "base_seed": seed,
+                    "architecture": {"hidden_size": 2048},
+                },
+                "identity": {
+                    "model": {"base_seed": seed, "frozen_base_sha256": digest}
+                },
+            }
+        }
+
+    assert raw_cohort(packet(13, "0" * 64)) == raw_cohort(packet(81, "0" * 64))
+    assert raw_cohort(packet(13, "0" * 64)) != raw_cohort(packet(81, "1" * 64))
+    inconsistent = packet(13, "0" * 64)
+    inconsistent["specification"]["configuration"]["base_seed"] = 81
+    with pytest.raises(ValueError, match="consistent source seed"):
+        raw_cohort(inconsistent)
