@@ -13,6 +13,7 @@ license = {file = "LICENSE"}
 dependencies = ["particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@ec1161f5d74481be3540cb0dfa63d0e8f8b54e90#subdirectory=packages/particle-sliders-core", "torch>=2.6,<3", "PyYAML>=6", "safetensors>=0.4", "numpy>=1.26"]
 
 [project.optional-dependencies]
+merge = ["particle-slider-merging>=0.2,<0.3"]
 native = ["yue2-infer @ git+https://github.com/multimodal-art-projection/YuE.git@ef1936f2ee39fe8de486a0f47a481c95f8d4da87"]
 test = ["pytest>=8"]
 
@@ -31,3 +32,10 @@ yue2 = "yue2_sliders.lifecycle:BACKEND"
 
 [project.entry-points."particle_sliders.inference_backends"]
 yue2 = "yue2_sliders.response_native:INFERENCE"
+
+[project.entry-points."particle_sliders.merge_backends"]
+yue2 = "yue2_sliders.merge:merge"
+"yue2-3b" = "yue2_sliders.merge:merge"
+
+[project.scripts]
+yue2-merge-sample = "yue2_sliders.merge_sample:main"

@@ -33,3 +33,27 @@ that existing result, with its separator leakage limits; no extra confirmation
 or replay is required. The earlier G0.0001 response-SSE screen and retained
 native mechanical proofs have distinct scopes. This documentation changes no
 source, checkpoint, defaults or response API.
+
+## Merge YuE2 sliders and sample music
+
+Install the merge companion alongside this package in the model's runtime.
+The companion exposes the same operation to the standalone CLI and the
+central `particle-slider merge` command.
+
+```sh
+python -m pip install 'particle-slider-merging @ git+https://github.com/HyperGAN/particle-sliders.git@84c285b38c56d153fb76cd643bb47346579ae29b#subdirectory=packages/particle-slider-merging'
+particle-slider-merge --model yue2-3b --slider house.safetensors 0.8 --slider metal.safetensors -0.4 --out house-metal.safetensors
+```
+
+Each native source contributes its own signed AR attention delta. A single
+strength control scales the combined result during replay. The exact union
+stores the source tensors in full. Published routed AR adapters and portable
+RAW response exports each require matching model and source cohorts.
+
+With the `native` extra, local model and VAE snapshots, and an FFmpeg build
+with libmp3lame, `yue2-merge-sample` accepts a Studio worker request on stdin.
+Set `adapter` to the merged file, `strength` to the desired global gain, and
+`output` to the destination MP3. The audio path applies the slider while the
+AR model generates semantic tokens, then passes those tokens through the
+frozen NAR stage and waveform decoder. `yue2-merge-sample --check` reads
+the model and its runtime options and verifies local sampling assets.

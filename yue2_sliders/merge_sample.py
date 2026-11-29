@@ -1,0 +1,223 @@
+"""Render a base, single adapter or signed union through YuE2's AR, NAR and VAE."""
+
+import json
+import math
+import subprocess
+import sys
+from contextlib import ExitStack, nullcontext, redirect_stdout
+from pathlib import Path
+from shutil import which
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+from .defaults import MODEL_ID, VAE_ID
+from .merge import MODEL, is_raw, open_merged, release_rack
+from .prompts import sound_only
+
+
+def encoder(options):
+    return (
+        options.get("ffmpeg")
+        or which("ffmpeg")
+        or str(Path(sys.executable).with_name("ffmpeg"))
+    )
+
+
+def check(request):
+    """Check the staged model, decoder, sampler imports and MP3 encoder before dispatch."""
+    import soundfile
+    import torch
+    from safetensors import safe_open
+    from yue2 import YuE2Pipeline
+    from yue2.storage import resolve_model
+
+    if (
+        request["model"] != MODEL
+        or not callable(YuE2Pipeline.from_pretrained)
+        or not soundfile.check_format("WAV")
+    ):
+        raise ValueError("Incomplete YuE2 waveform runtime")
+    options = request.get("options", {})
+    device = torch.device(options.get("device", "cuda:0"))
+    if device.type == "cuda" and (device.index or 0) >= torch.cuda.device_count():
+        raise ValueError("Configured YuE2 GPU is unavailable")
+    for model, revision_key in ((MODEL_ID, "revision"), (VAE_ID, "vae_revision")):
+        folder = Path(
+            resolve_model(
+                model,
+                revision=options.get(revision_key),
+                cache_dir=options.get("cache_dir"),
+                local_files_only=True,
+            )
+        )
+        for path in ("config.json", "weights_manifest.json"):
+            if not (folder / path).is_file():
+                raise FileNotFoundError(folder / path)
+        manifest = json.loads((folder / "weights_manifest.json").read_text())
+        shards = set(folder.glob("*.safetensors"))
+        if not shards or {entry.name for entry in shards} != set(manifest["files"]):
+            raise ValueError(f"Incomplete local {model} weights")
+        for path in shards:
+            if path.stat().st_size != manifest["files"][path.name]["bytes"]:
+                raise ValueError(f"Incomplete local {model} shard {path.name}")
+            with safe_open(str(path), framework="pt", device="cpu") as f:
+                if not f.keys():
+                    raise ValueError(f"Empty local {model} weight file")
+    return {
+        "ready": "libmp3lame"
+        in subprocess.check_output(
+            [encoder(options), "-hide_banner", "-encoders"], text=True
+        )
+    }
+
+
+def sample(request):
+    import soundfile as sf
+    from particle_slider_merging.union import is_union, open_union
+    from yue2 import YuE2Pipeline
+    from yue2.protocol import SongRequest
+
+    if (
+        request["model"] != MODEL
+        or request["scene"].get("modality", "audio") != "audio"
+    ):
+        raise ValueError("Expected a YuE2 audio sampling request")
+    scene, opts = request["scene"], dict(request.get("options") or {})
+    if set(opts) - {
+        "cache_dir",
+        "revision",
+        "vae_revision",
+        "device",
+        "memory_budget_gib",
+        "ffmpeg",
+    }:
+        raise ValueError("Unexpected YuE2 runtime option")
+    out = Path(request["output"])
+    strength = float(request["strength"])
+    seconds = float(scene.get("duration_sec") or 10)
+    if (
+        out.suffix.lower() != ".mp3"
+        or not math.isfinite(strength)
+        or not math.isfinite(seconds)
+        or seconds <= 0
+    ):
+        raise ValueError(
+            "Expected an MP3 output, finite strength and positive duration"
+        )
+    if scene.get("negative_prompt"):
+        raise ValueError("YuE2's audio request supports style and lyrics only")
+    style = sound_only(scene["prompt"])
+    lyrics = sound_only(scene.get("lyrics") or "[Instrumental]")
+    adapter = Path(request["adapter"]) if request.get("adapter") else None
+    device = opts.get("device", "cuda:0")
+    with ExitStack() as stack:
+        pipe = stack.enter_context(
+            YuE2Pipeline.from_pretrained(
+                MODEL_ID,
+                vae=VAE_ID,
+                revision=opts.get("revision"),
+                vae_revision=opts.get("vae_revision"),
+                cache_dir=opts.get("cache_dir"),
+                device=device,
+                local_files_only=True,
+                backend="torch-eager",
+                quantization="none",
+                offload_ar=False,
+                memory_budget_gib=opts.get("memory_budget_gib", 16),
+            )
+        )
+
+        def scale(value):
+            return nullcontext()
+
+        if adapter is not None and strength:
+            union = is_union(adapter)
+            if union:
+                with open_union(adapter, model=MODEL) as leaves:
+                    raw = is_raw(leaves[0][0])
+            else:
+                raw = is_raw(adapter)
+            if raw:
+                # The original factory verifies all model/source identities. Reuse its one
+                # loaded model for audio generation and its signed scale context for AR.
+                from particle_sliders.inference import open_inference
+
+                runtime_opts = {
+                    k: v
+                    for k, v in opts.items()
+                    if k in ("device", "cache_dir", "revision")
+                }
+                runtime_opts["device"] = device
+                session = stack.enter_context(
+                    (open_merged if union else open_inference)(
+                        adapter,
+                        options=runtime_opts,
+                        operation="response",
+                        native_request={"token_ids": [1]},
+                    )
+                )
+                native = session.binding.response.__self__
+                if (
+                    native.backend.dummy
+                    or native.backend.identity != pipe.weights["mot"]
+                ):
+                    raise ValueError(
+                        "YuE2 audio pipeline and native adapter have different model identities"
+                    )
+                pipe._model = native.model
+                scale = session.binding.network.scaled
+            else:
+                runtime = SimpleNamespace(
+                    model=pipe._load_model(), dummy=False, identity=pipe.weights["mot"]
+                )
+                scale = stack.enter_context(release_rack(runtime, [(adapter, 1.0)]))
+        song = SongRequest(
+            style=style, lyrics=lyrics, seed=int(scene["seed"]), cot="off"
+        )
+        # YuE2 uses 25 latent frames/s, with one frame for each semantic token.
+        tokens = max(1, math.ceil(seconds * 25))
+        with scale(strength):
+            plan = pipe.plan(request=song)
+            semantic = pipe.generate_semantic(
+                plan, sampling={"max_tokens": tokens, "min_tokens": tokens}
+            )
+        with scale(0):
+            audio = pipe.decode(pipe.synthesize(semantic))
+        with TemporaryDirectory(dir=out.parent) as scratch:
+            wav = Path(scratch) / "sample.wav"
+            sf.write(wav, audio[: max(1, round(seconds * 48000))], 48000)
+            mp3 = Path(scratch) / "sample.mp3"
+            subprocess.run(
+                [
+                    encoder(opts),
+                    "-nostdin",
+                    "-v",
+                    "error",
+                    "-i",
+                    str(wav),
+                    "-codec:a",
+                    "libmp3lame",
+                    "-q:a",
+                    "2",
+                    str(mp3),
+                ],
+                check=True,
+            )
+            mp3.replace(out)
+    return {"output": str(out), "nsfw_level": scene.get("nsfw_level", "safe")}
+
+
+def main():
+    request = json.load(sys.stdin)
+    with redirect_stdout(sys.stderr):
+        if sys.argv[1:] == ["--check"]:
+            receipt = check(request)
+        elif not sys.argv[1:]:
+            receipt = sample(request)
+        else:
+            raise ValueError("Usage: yue2-merge-sample [--check]")
+    print(json.dumps(receipt))
+
+
+if __name__ == "__main__":
+    main()
