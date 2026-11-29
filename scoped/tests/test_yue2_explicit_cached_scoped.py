@@ -136,3 +136,47 @@ def test_new_early_intent_cache_EMA_and_foreign_safe_private_cleanup_retry_marke
     assert owner.closed and not hasattr(model,ownership.MARKER)and not hooks and not container
     assert all(p.requires_grad is flag for p,flag in attachment.flags)and all(m.training is mode for m,mode in attachment.modes)
     with pytest.raises(RuntimeError):owner.update()  # Deliberate closed-owner refusal, no second update.
+
+
+@pytest.mark.parametrize('operation', ['save', 'reopen'])
+def test_fixture_fields_cannot_be_saved_or_reopened_as_native(staged, operation):
+    options, root, _ = staged
+    config = options['config']
+    packet = cache.read_packet(options['cache'])
+    prepared, _, _ = cache.load_cache(options['cache'], config=config)
+    packet['scope'] = 'completed-native'
+    for origin in packet['teacher_origins']:
+        origin['scope'] = 'completed-native'
+
+    def unexpected_admission(request):
+        pytest.fail('mislabeled fixture reached owner admission')
+
+    path = root / 'incorrect-scope.pt'
+    if operation == 'save':
+        with pytest.raises(ValueError, match='scope'):
+            save_prepared_cache(path, config=config, prepared=prepared, teacher_origins=packet['teacher_origins'],
+                                cache_id=packet['cache_id'], scope=packet['scope'], owner_admission=unexpected_admission)
+        assert not path.exists()
+    else:
+        pin = cache.save_packet(path, packet)
+        with pytest.raises(ValueError, match='scope'):
+            cache.load_cache(pin, config=config)
+
+
+@pytest.mark.parametrize('change', ['cache', 'origin'])
+def test_raw_fixture_cannot_claim_native_teacher_scope(staged, change):
+    _, root, _ = staged
+    with opened(staged, 'scope-check') as owner:
+        packet = cache.read_packet(owner.entry_RAW)
+    identity = packet['cache_identity']
+    if change == 'cache':
+        identity['scope'] = 'completed-native'
+    else:
+        identity['teacher_origins'][0]['scope'] = 'completed-native'
+    pin = cache.save_packet(root / 'incorrect-raw.pt', packet)
+
+    def unexpected_admission(request):
+        pytest.fail('mislabeled RAW reached owner admission')
+
+    with pytest.raises(ValueError, match='scope'):
+        open_inference(pin, component_factory=factory, owner_admission=unexpected_admission)
