@@ -163,7 +163,7 @@ def test_fresh_process_native_factory_scope_initializes_same_real_game_and_exact
     from particle_sliders.engine import _released_sources
     try:
         _released_sources(source_profile)
-    except RuntimeError:
+    except (RuntimeError, ValueError):
         pytest.skip('requires its separately installed exact ' + source_profile + ' cohort')
     code = r'''
 from copy import deepcopy
