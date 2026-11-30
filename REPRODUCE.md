@@ -1,6 +1,6 @@
 # Reproduce YuE2 results
 
-For new response runs, use [Installation](INSTALL-COHORTS.md) and the [response lifecycle](LIFECYCLE.md). The root package uses ParticleGAN 0.11.1 and the pinned shared core. The scoped package adds fresh initialization and the shared numerical response protocol.
+For new response runs, use [Installation](INSTALL-COHORTS.md) and the [response lifecycle](LIFECYCLE.md). The root package uses ParticleGAN 0.12.0 and the pinned shared core. The scoped package adds fresh initialization and the shared numerical response protocol.
 
 Use this immutable product revision for the earlier standalone trainer, song inference, Comfy node, HNDL preview, and published weights:
 

@@ -24,8 +24,8 @@ def config(preset='bispf_optimized'):
 @pytest.mark.parametrize('preset', ['bispf', 'bispf_optimized'])
 def test_canonical_lifecycle_trains_with_official_release_and_keeps_base_frozen(preset):
     with open_response(config(preset)) as run:
-        assert run.capabilities.pg_version == '0.11.1'
-        assert run.capabilities.pg_source_profile == 'release-0.11.1'
+        assert run.capabilities.pg_version == '0.12.0'
+        assert run.capabilities.pg_source_profile == 'release-0.12.0'
         before = run.game.backend.slider.particles.detach().clone()
         base = deepcopy(run.game.backend.model.state_dict())
         critic = deepcopy(run.game.critic.state_dict())
@@ -35,8 +35,8 @@ def test_canonical_lifecycle_trains_with_official_release_and_keeps_base_frozen(
         assert all(torch.equal(v, base[k]) for k, v in run.game.backend.model.state_dict().items())
         assert all(not p.requires_grad and p.grad is None for p in run.game.backend.model.parameters())
         state = run.game.state_dict()
-        assert state['config']['pg_version'] == '0.11.1'
-        assert state['config']['pg_source_profile'] == 'release-0.11.1'
+        assert state['config']['pg_version'] == '0.12.0'
+        assert state['config']['pg_source_profile'] == 'release-0.12.0'
         state['config']['pg_version'] = '0.11.0'
         with pytest.raises(ValueError, match='version|cohort|signature|mismatch|profile'):
             run.game.load_state_dict(state)
@@ -101,7 +101,7 @@ def test_current_lifecycle_lock_pins_the_release():
     current = json.loads(runtime.LOCK.read_text())
     assert current['core']['commit'] == runtime.CORE_PIN
     assert current['particlegan']['version'] == runtime.PG_VERSION
-    assert current['particlegan']['release_commit'] == 'd5dec2fe005305082acf382f0939a4bdb51c7131'
+    assert current['particlegan']['release_commit'] == '3256a05867688ab7ec0e5b4f50354c14d6972e6f'
 
 
 def test_unified_execution_uses_the_installed_response_backend_in_its_runtime(tmp_path):

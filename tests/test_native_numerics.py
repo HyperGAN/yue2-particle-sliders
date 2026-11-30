@@ -108,7 +108,7 @@ def test_pinned_native_loader_accepts_explicit_sdpa_on_small_real_class(tmp_path
 def test_changed_policy_refuses_before_native_loader_allocation(monkeypatch,strict_math):
     from particle_sliders.engine import _released_sources
     try:_released_sources('release-0.11.1')
-    except RuntimeError:pytest.skip('separate exact PG801 candidate environment required')
+    except (RuntimeError, ValueError):pytest.skip('separate exact PG801 candidate environment required')
     from yue2_sliders import backend
     from yue2_sliders.response_native import build_native
     from yue2_sliders.native_assets import MODEL_REVISION
