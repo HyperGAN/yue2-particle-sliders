@@ -72,6 +72,9 @@ The separate [scoped owner API](scoped/README.md) adds explicit fresh, whole-FUL
 
 For a matched OFF and ON render with `yue2-merge-sample`, supply the same RAW
 adapter or signed RAW union, caption, lyrics, seed, duration and VAE revision.
+Set `options.revision` to the locked model revision in both renders and in the
+readiness check. [Model revision](yue2_sliders/native-assets.lock.json)
+
 The worker verifies the adapter and uses its source-bound AR model and recorded
 math profile at both strengths. Zero strength bypasses the AR residuals. The
 native NAR and VAE stages run at zero adapter strength for both renders.

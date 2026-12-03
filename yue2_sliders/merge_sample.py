@@ -140,10 +140,10 @@ def sample(request, *, configure_raw_worker=False):
     else:
         raw = adapter is not None and is_raw(adapter)
     if raw:
+        if opts.get("revision") != MODEL_REVISION:
+            raise ValueError("A YuE2 RAW render requires its exact model revision")
         if configure_raw_worker:
             _configure_raw_worker()
-        if opts.get("revision") is None:
-            opts["revision"] = MODEL_REVISION
 
     device = opts.get("device", "cuda:0")
     with ExitStack() as stack:
