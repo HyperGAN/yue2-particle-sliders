@@ -36,7 +36,7 @@ def validate(options):
         raise ValueError('prepared prompt/history bank must contain 2..512 rows')
     if options.get('batch', 2) > len(rows) * options.get('sample_seeds', 1):
         raise ValueError('batch exceeds prepared prompt/history bank')
-    if options.get('preset', 'bispf_optimized') not in ('bispf', 'bispf_optimized'):
+    if options.get('preset', 'unified_v17') not in ('unified_v17', 'bispf', 'bispf_optimized'):
         raise ValueError('unsupported public PG preset')
     if options.get('sampling', 'balanced') not in ('balanced', 'replacement'):
         raise ValueError('unsupported shared sampler')
@@ -95,7 +95,7 @@ def _prepare(options, *, runtime=None):
         critic = AudioResponseCritic(native.model.config.hidden_size, provider.condition_width).to(
             device=next(native.network.parameters()).device, dtype=torch.float32)
         game = ConditionalParticleGAN(native, provider, critic, particles=native.particles,
-            response_domain='continuous_vector', preset=options.get('preset', 'bispf_optimized'),
+            response_domain='continuous_vector', preset=options.get('preset', 'unified_v17'),
             batch_size=options.get('batch', 2), seed=options.get('seed', 7), total_steps=options.get('steps', 4),
             sampling=options.get('sampling', 'balanced'), recipe_overrides=rates, **engine_options(options))
         spec = INFERENCE.specification(native, model_identity=native.model_identity,

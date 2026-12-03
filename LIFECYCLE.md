@@ -1,6 +1,6 @@
-# YuE2 PG0.11.1 numerical-response lifecycle
+# YuE2 PG0.16.0 numerical-response lifecycle
 
-Root package 0.4.1 pins core0.15.2 at `ec1161f5d74481be3540cb0dfa63d0e8f8b54e90`, with published ParticleGAN0.11.1/tag v0.11.1 and release profile `release-0.11.1`. Public entrypoints remain `yue2_sliders.lifecycle:BACKEND` and `yue2_sliders.response_native:INFERENCE`; the shared core owns all game/update/optimizer/regularizer mathematics. The runtime delegates to `particle_sliders.engine` and checks its complete source lock.
+Root package 0.4.2 pins core0.16.0 at `317e0c1c1a234db5d440ab3fad97f50b62e0a04b`, with published ParticleGAN0.16.0/tag v0.16.0 and release profile `release-0.16.0`. Public entrypoints remain `yue2_sliders.lifecycle:BACKEND` and `yue2_sliders.response_native:INFERENCE`; the shared core owns all game/update/optimizer/regularizer mathematics. The runtime delegates to `particle_sliders.engine` and checks its complete source lock.
 
 Default CPU fixtures use width32/auto. Genuine native2048-wide states require explicit continuous input domain, exact local assets and the strict native policy in [the native guide](docs/native-continuous-candidate.md). No projection, token generation or waveform rendering is introduced.
 

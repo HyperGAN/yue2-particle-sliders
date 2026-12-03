@@ -14,8 +14,8 @@
     "max_position_embeddings": 24576
   },
   "runtime_versions": {
-    "yue2-infer": "0.1.6",
-    "torch": "2.10.0",
+    "yue2-infer": "0.1.6+pg016.torch213",
+    "torch": "2.13.0",
     "transformers": "4.57.6",
     "huggingface-hub": "0.36.2",
     "safetensors": "0.7.0",
