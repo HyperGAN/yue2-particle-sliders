@@ -7,11 +7,12 @@ from pathlib import Path
 MODEL_ID = 'm-a-p/YuE2-3B'
 MODEL_REVISION = '14fc6c6f146441b1dd6363fcb2e01e82a6914cb7'
 UPSTREAM_COMMIT = 'ef1936f2ee39fe8de486a0f47a481c95f8d4da87'
-UPSTREAM_URL = 'https://github.com/multimodal-art-projection/YuE.git'
-PROFILE = 'release-0.11.1'
-NUMERICAL_PROFILE = 'yue2-bf16-sdpa-math-strict-engine-v1'
+PROFILE = 'release-0.16.0'
+NUMERICAL_PROFILE = 'yue2-bf16-sdpa-math-strict-engine-v2-torch213'
+TORCH_BUILD = '2.13.0+cu126'
+CUDA_BUILD = '12.6'
 LOCK = Path(__file__).with_name('native-assets.lock.json')
-VERSIONS = {'yue2-infer': '0.1.6', 'torch': '2.10.0',
+VERSIONS = {'yue2-infer': '0.1.6+pg016.torch213', 'torch': '2.13.0',
     'transformers': '4.57.6', 'huggingface-hub': '0.36.2',
     'safetensors': '0.7.0', 'tiktoken': '0.12.0', 'numpy': '2.2.6',
     'soundfile': '0.13.1', 'accelerate': '1.13.0'}
@@ -89,21 +90,23 @@ def verify_native(options):
     if options.get('revision') != MODEL_REVISION:
         raise ValueError('native YuE2 requires its exact full model revision')
     import torch
-    if torch.__version__ != '2.10.0+cu128' or torch.version.cuda != '12.8':
-        raise ValueError('native YuE2 requires actual Torch2.10.0+cu128/CUDA12.8')
+    if torch.__version__ != TORCH_BUILD or torch.version.cuda != CUDA_BUILD:
+        raise ValueError(f'native YuE2 requires PyTorch {TORCH_BUILD} and CUDA {CUDA_BUILD}')
     numerics = numerical_profile(options)
     actual_versions = {name: metadata.version(name) for name in VERSIONS}
+    actual_versions['torch'] = actual_versions['torch'].split('+', 1)[0]
     if actual_versions != VERSIONS:
         raise ValueError('native YuE2 numerical runtime differs from the declared source candidate')
     dist = metadata.distribution('yue2-infer')
-    direct = json.loads(dist.read_text('direct_url.json') or '{}')
-    vcs = direct.get('vcs_info', {})
-    if (direct.get('url'), vcs.get('vcs'), vcs.get('commit_id')) != (UPSTREAM_URL, 'git', UPSTREAM_COMMIT) or direct.get('dir_info', {}).get('editable') or 'archive_info' in direct:
-        raise ValueError('native YuE2 requires exact immutable upstream Git origin')
+    if f'torch=={VERSIONS["torch"]}' not in {
+            requirement.replace(' ', '') for requirement in dist.requires or ()}:
+        raise ValueError('native YuE2 requires the PyTorch 2.13 compatibility wheel')
     lock = json.loads(LOCK.read_text())
     if (lock.get('schema'), lock.get('model_id'), lock.get('revision'), lock.get('upstream_commit'), lock.get('architecture')) != (
             'yue2-native-assets-v1', MODEL_ID, MODEL_REVISION, UPSTREAM_COMMIT, ARCHITECTURE):
         raise ValueError('native YuE2 asset descriptor differs from the source cohort')
+    if lock['runtime_versions'] != VERSIONS:
+        raise ValueError('native YuE2 runtime pins differ from the asset descriptor')
     import importlib.util, sys
     upstream_root = Path(dist.locate_file('yue2')).resolve()
     spec = importlib.util.find_spec('yue2')

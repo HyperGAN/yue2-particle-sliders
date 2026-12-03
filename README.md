@@ -1,4 +1,4 @@
-Current root package: **0.4.1 / core 0.15.2 / ParticleGAN 0.11.1**, pinned to `ec1161f5d74481be3540cb0dfa63d0e8f8b54e90` (Python>=3.11). See [installation cohorts](INSTALL-COHORTS.md) and [response lifecycle](LIFECYCLE.md). Native2048-wide responses require explicit `release-0.11.1/continuous`; default auto keeps its width gate. CPU conformance does not qualify new native training or transfer historical LR results.
+Current root package: **0.4.2 / core 0.16.0 / ParticleGAN 0.16.0**, pinned to `317e0c1c1a234db5d440ab3fad97f50b62e0a04b` (Python>=3.11). See [installation cohorts](INSTALL-COHORTS.md) and [response lifecycle](LIFECYCLE.md). Native2048-wide responses require explicit `release-0.16.0/continuous`; default auto keeps its width gate. CPU conformance does not qualify new native training or transfer historical LR results.
 
 The original HNDL preview and published audio controls use the source revisions in the [reproduction guide](REPRODUCE.md).
 

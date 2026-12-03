@@ -3,17 +3,21 @@
 The public response interface preserves native `[1,2048]` states. Core 0.15.2 at `ec1161f5d74481be3540cb0dfa63d0e8f8b54e90` uses published PG0.11.1. Select `pg_source_profile="release-0.11.1"`, `penalty_input_domain="continuous"`; auto retains its width gate. Do not install the old PG801 overlay into this environment.
 
 ```sh
-python -m pip install ".[native]"
+git clone https://github.com/multimodal-art-projection/YuE.git ../yue-upstream
+python -m pip install 'build>=1,<2' 'setuptools==84.2.1' 'wheel==0.48.0'
+python -m release_tools.build_torch213_native ../yue-upstream --out dist
+python -m pip install --index-url https://download.pytorch.org/whl/cu126 'torch==2.13.0+cu126'
+python -m pip install --find-links dist '.[native]'
 ```
 
 The complete released PG source manifest is checked independently. This is a fresh numerical/source cohort: earlier packets need their original environment. CPU fixtures do not qualify new pretrained execution or transfer old LR results.
 
-The native loader uses `yue2-infer` 0.1.6 from immutable upstream commit
+The native loader uses `yue2-infer` 0.1.6+pg016.torch213 from upstream commit
 `ef1936f2ee39fe8de486a0f47a481c95f8d4da87`. Its actual dependency requirements
-include Torch 2.10.0 and Transformers 4.57.6. This candidate additionally binds
-actual Torch `2.10.0+cu128` / CUDA build `12.8`, BF16 base precision and an explicit
+include Torch 2.13.0 and Transformers 4.57.6. This candidate additionally binds
+actual Torch `2.13.0+cu126` / CUDA build `12.6`, BF16 base precision and an explicit
 CUDA device. The caller must explicitly select
-`native_numerical_profile="yue2-bf16-sdpa-math-strict-engine-v1"` and configure its process
+`native_numerical_profile="yue2-bf16-sdpa-math-strict-engine-v2-torch213"` and configure its process
 before model construction. The product only inspects these settings and refuses
 a mismatch; it never changes the caller's process policy. The profile requires
 erroring deterministic algorithms, `CUBLAS_WORKSPACE_CONFIG=:4096:8`, highest
@@ -27,7 +31,7 @@ actual flags and attention implementation become part of native identity and
 RAW inference reconstruction. The same identity is checked before each
 native optimizer update and observed inference/evaluation operation.
 
-Metadata may report Torch `2.10.0`; the runtime build is checked
+The wheel pins Torch `2.13.0`. The runtime build is checked
 separately. The full dependency map is in `native_assets.py`.
 
 Use an existing local `m-a-p/YuE2-3B` snapshot at revision
@@ -51,7 +55,7 @@ A candidate session adds these options to the normal paired sound/lyrics rows:
 ```python
 native_options = dict(
     device='cuda:0', base_precision='bfloat16',
-    native_numerical_profile='yue2-bf16-sdpa-math-strict-engine-v1',
+    native_numerical_profile='yue2-bf16-sdpa-math-strict-engine-v2-torch213',
     revision='14fc6c6f146441b1dd6363fcb2e01e82a6914cb7',
     cache_dir='/path/to/local/huggingface/hub',
     pg_source_profile='release-0.11.1',
