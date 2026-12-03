@@ -5,8 +5,15 @@ runtime. Install the product with the native, merge and vibe extras and
 provide the pinned YuE2 compatibility wheel. Use the offline Hub cache that
 contains both approved snapshots. [Native runtime and assets](docs/native-continuous-candidate.md)
 
+Build the compatibility wheel from the reviewed upstream commit if the wheel
+is missing from your wheelhouse. The builder verifies the source inventory
+and updates the dependency metadata to match the installed training runtime.
+
 ```sh
-python -m pip install --find-links /path/to/wheels '.[native,merge,vibe]'
+python -m pip install 'build>=1,<2' 'setuptools==84.2.1' 'wheel==0.48.0'
+git clone https://github.com/multimodal-art-projection/YuE.git ../yue-upstream
+python -m release_tools.build_torch213_native ../yue-upstream --out wheels
+python -m pip install --find-links wheels '.[native,merge,vibe]'
 ```
 
 Save the local runtime options as `yue2.json`. These are the generator and
