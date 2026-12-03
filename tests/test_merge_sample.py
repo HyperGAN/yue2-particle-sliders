@@ -13,13 +13,17 @@ from yue2_sliders import merge_sample
 from yue2_sliders.native_assets import MODEL_REVISION
 
 
-@pytest.mark.parametrize("union", [False, True])
-def test_matched_raw_audio_uses_the_bound_model_and_clock_at_zero(
-    tmp_path, monkeypatch, capsys, union
+@pytest.mark.parametrize("adapter_kind", ["raw", "raw-union", "release"])
+def test_matched_audio_uses_the_bound_model_and_clock_at_zero(
+    tmp_path, monkeypatch, capsys, adapter_kind
 ):
     raw = tmp_path / "raw.pt"
     raw.write_bytes(b"PK")
-    adapter = tmp_path / "union.safetensors" if union else raw
+    union = adapter_kind == "raw-union"
+    release = adapter_kind == "release"
+    adapter = raw if adapter_kind == "raw" else tmp_path / "adapter.safetensors"
+    if release:
+        adapter.write_bytes(b"release")
     model = object()
     active = 0.0
     stages = []
@@ -56,6 +60,13 @@ def test_matched_raw_audio_uses_the_bound_model_and_clock_at_zero(
             binding=SimpleNamespace(response=native.response, network=SimpleNamespace(scaled=scaled))
         )
 
+    @contextmanager
+    def open_release(runtime, sources):
+        assert release and runtime.model is model and runtime.identity == "pinned-mot"
+        assert sources == [(adapter, 1.0)]
+        stages.append("bound")
+        yield scaled
+
     class Pipeline:
         weights = {"mot": "pinned-mot"}
 
@@ -66,6 +77,11 @@ def test_matched_raw_audio_uses_the_bound_model_and_clock_at_zero(
             assert kwargs["backend"] == "torch-eager"
             stages.append("pipeline")
             yield cls()
+
+        def _load_model(self):
+            assert release
+            self._model = model
+            return model
 
         def plan(self, *, request):
             assert self._model is model
@@ -102,6 +118,7 @@ def test_matched_raw_audio_uses_the_bound_model_and_clock_at_zero(
     )
     if union:
         monkeypatch.setattr(merge_sample, "open_merged", open_bound)
+    monkeypatch.setattr(merge_sample, "release_rack", open_release)
     monkeypatch.setattr(
         merge_sample, "_configure_raw_worker", lambda: stages.append("profile"), raising=False
     )
@@ -120,7 +137,7 @@ def test_matched_raw_audio_uses_the_bound_model_and_clock_at_zero(
     monkeypatch.setattr(merge_sample.subprocess, "run", encode)
     monkeypatch.setattr(sys, "argv", ["yue2-merge-sample"])
 
-    def run(strength):
+    def run(strength, revision=MODEL_REVISION):
         output = tmp_path / f"{strength}.mp3"
         request = {
             "model": "yue2-3b",
@@ -128,7 +145,7 @@ def test_matched_raw_audio_uses_the_bound_model_and_clock_at_zero(
             "adapter": str(adapter),
             "output": str(output),
             "strength": strength,
-            "options": {"device": "cpu", "revision": MODEL_REVISION, "vae_revision": "decoder-v1"},
+            "options": {"device": "cpu", "revision": revision, "vae_revision": "decoder-v1"},
         }
         monkeypatch.setattr(sys, "stdin", StringIO(json.dumps(request)))
         merge_sample.main()
@@ -138,17 +155,23 @@ def test_matched_raw_audio_uses_the_bound_model_and_clock_at_zero(
     for strength, expected in [(0.0, b"1.0"), (0.5, b"1.5")]:
         output = run(strength)
         assert output.read_bytes() == expected
+    profile = [] if release else ["profile"]
     assert stages == [
-        "profile", "pipeline", "bound", ("semantic", 0.0),
-        "profile", "pipeline", "bound", ("semantic", 0.5),
+        *profile, "pipeline", "bound", ("semantic", 0.0),
+        *profile, "pipeline", "bound", ("semantic", 0.5),
     ]
 
-    native.backend.identity = "other-weights"
-    output = tmp_path / "0.0.mp3"
-    output.unlink()
-    with pytest.raises(ValueError, match="different model identities"):
-        run(0.0)
-    assert not output.exists()
+    if not release:
+        native.backend.identity = "other-weights"
+        output = tmp_path / "0.0.mp3"
+        output.unlink()
+        with pytest.raises(ValueError, match="different model identities"):
+            run(0.0)
+        assert not output.exists()
+        stages.clear()
+        with pytest.raises(ValueError, match="requires its exact model revision"):
+            run(0.0, revision=None)
+        assert stages == []
 
 
 def test_raw_sample_worker_selects_the_recorded_strict_profile():
