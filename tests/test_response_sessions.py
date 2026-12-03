@@ -143,7 +143,14 @@ with open_inference(sys.argv[2], operation='response', options={'device':'cpu'})
     receipt = json.loads(process.stdout)
     assert receipt == dict(selection=selection, cuda=False)
     assert torch.equal(torch.load(output, weights_only=True, map_location='cpu'), expected)
+    from yue2_sliders.backend import YuE2Backend
+    tokens = [12, 21, 30]
+    with torch.random.fork_rng(devices=[]), torch.no_grad():
+        torch.random.default_generator.manual_seed(cfg.options['seed'])
+        base = YuE2Backend(dummy=True).hidden(tokens)[:, -1]
     with open_inference(artifact, operation='response', options={'device': 'cpu'}) as native:
+        assert torch.equal(native.response(token_ids=tokens, strength=0.0, seed=11), base)
+        assert not torch.equal(expected, base)
         with pytest.raises(UnsupportedOperation):
             native.response(token_ids=[12], strength=-.5)
         with pytest.raises(ValueError, match='in-vocabulary'):

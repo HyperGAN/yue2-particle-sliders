@@ -70,6 +70,12 @@ The separate [scoped owner API](scoped/README.md) adds explicit fresh, whole-FUL
 
 ## Scheduled native semantic strength
 
+For a matched OFF and ON render with `yue2-merge-sample`, supply the same RAW
+adapter or signed RAW union, caption, lyrics, seed, duration and VAE revision.
+The worker verifies the adapter and uses its source-bound AR model and recorded
+math profile at both strengths. Zero strength bypasses the AR residuals. The
+native NAR and VAE stages run at zero adapter strength for both renders.
+
 With a resident eager pipeline and its attached RAW AR adapter, call
 `yue2_sliders.scheduled_semantic.generate(pipe, plan,
 scale_adapter=network.scaled, step_gains=gains)`. Use a CoT-off plan.

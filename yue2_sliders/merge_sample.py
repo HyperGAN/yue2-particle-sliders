@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 import subprocess
 import sys
 from contextlib import ExitStack, nullcontext, redirect_stdout
@@ -12,6 +13,7 @@ from types import SimpleNamespace
 
 from .defaults import MODEL_ID, VAE_ID
 from .merge import MODEL, is_raw, open_merged, release_rack
+from .native_assets import MODEL_REVISION
 from .prompts import sound_only
 
 
@@ -71,7 +73,29 @@ def check(request):
     }
 
 
-def sample(request):
+def _configure_raw_worker():
+    """Select the recorded RAW math policy before this worker starts CUDA."""
+    import torch
+
+    if torch.cuda.is_initialized():
+        raise RuntimeError("Set the YuE2 RAW profile before initializing CUDA")
+    os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
+    torch.use_deterministic_algorithms(True)
+    torch.set_float32_matmul_precision("highest")
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.allow_tf32 = False
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
+    torch.backends.cuda.matmul.allow_bf16_reduced_precision_reduction = False
+    torch.backends.cuda.enable_flash_sdp(False)
+    torch.backends.cuda.enable_mem_efficient_sdp(False)
+    torch.backends.cuda.enable_cudnn_sdp(False)
+    torch.backends.cuda.enable_math_sdp(True)
+    torch.backends.cuda.allow_fp16_bf16_reduction_math_sdp(False)
+
+
+def sample(request, *, configure_raw_worker=False):
     import soundfile as sf
     from particle_slider_merging.union import is_union, open_union
     from yue2 import YuE2Pipeline
@@ -109,6 +133,18 @@ def sample(request):
     style = sound_only(scene["prompt"])
     lyrics = sound_only(scene.get("lyrics") or "[Instrumental]")
     adapter = Path(request["adapter"]) if request.get("adapter") else None
+    union = adapter is not None and is_union(adapter)
+    if union:
+        with open_union(adapter, model=MODEL) as leaves:
+            raw = is_raw(leaves[0][0])
+    else:
+        raw = adapter is not None and is_raw(adapter)
+    if raw:
+        if configure_raw_worker:
+            _configure_raw_worker()
+        if opts.get("revision") is None:
+            opts["revision"] = MODEL_REVISION
+
     device = opts.get("device", "cuda:0")
     with ExitStack() as stack:
         pipe = stack.enter_context(
@@ -130,47 +166,34 @@ def sample(request):
         def scale(value):
             return nullcontext()
 
-        if adapter is not None and strength:
-            union = is_union(adapter)
-            if union:
-                with open_union(adapter, model=MODEL) as leaves:
-                    raw = is_raw(leaves[0][0])
-            else:
-                raw = is_raw(adapter)
-            if raw:
-                # The original factory verifies all model/source identities. Reuse its one
-                # loaded model for audio generation and its signed scale context for AR.
-                from particle_sliders.inference import open_inference
+        if raw:
+            # Both strengths use the same source-bound model and native sampler.
+            from particle_sliders.inference import open_inference
 
-                runtime_opts = {
-                    k: v
-                    for k, v in opts.items()
-                    if k in ("device", "cache_dir", "revision")
-                }
-                runtime_opts["device"] = device
-                session = stack.enter_context(
-                    (open_merged if union else open_inference)(
-                        adapter,
-                        options=runtime_opts,
-                        operation="response",
-                        native_request={"token_ids": [1]},
-                    )
+            runtime_opts = {
+                k: v for k, v in opts.items() if k in ("cache_dir", "revision")
+            }
+            runtime_opts["device"] = device
+            session = stack.enter_context(
+                (open_merged if union else open_inference)(
+                    adapter,
+                    options=runtime_opts,
+                    operation="response",
+                    native_request={"token_ids": [1]},
                 )
-                native = session.binding.response.__self__
-                if (
-                    native.backend.dummy
-                    or native.backend.identity != pipe.weights["mot"]
-                ):
-                    raise ValueError(
-                        "YuE2 audio pipeline and native adapter have different model identities"
-                    )
-                pipe._model = native.model
-                scale = session.binding.network.scaled
-            else:
-                runtime = SimpleNamespace(
-                    model=pipe._load_model(), dummy=False, identity=pipe.weights["mot"]
+            )
+            native = session.binding.response.__self__
+            if native.backend.dummy or native.backend.identity != pipe.weights["mot"]:
+                raise ValueError(
+                    "YuE2 audio pipeline and native adapter have different model identities"
                 )
-                scale = stack.enter_context(release_rack(runtime, [(adapter, 1.0)]))
+            pipe._model = native.model
+            scale = session.binding.network.scaled
+        elif adapter is not None:
+            runtime = SimpleNamespace(
+                model=pipe._load_model(), dummy=False, identity=pipe.weights["mot"]
+            )
+            scale = stack.enter_context(release_rack(runtime, [(adapter, 1.0)]))
         song = SongRequest(
             style=style, lyrics=lyrics, seed=int(scene["seed"]), cot="off"
         )
@@ -213,7 +236,7 @@ def main():
         if sys.argv[1:] == ["--check"]:
             receipt = check(request)
         elif not sys.argv[1:]:
-            receipt = sample(request)
+            receipt = sample(request, configure_raw_worker=True)
         else:
             raise ValueError("Usage: yue2-merge-sample [--check]")
     print(json.dumps(receipt))

@@ -1,0 +1,162 @@
+from contextlib import contextmanager
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from yue2_sliders import merge_sample
+from yue2_sliders.native_assets import MODEL_REVISION
+
+
+@pytest.mark.parametrize("union", [False, True])
+def test_matched_raw_audio_uses_the_bound_model_and_clock_at_zero(
+    tmp_path, monkeypatch, capsys, union
+):
+    raw = tmp_path / "raw.pt"
+    raw.write_bytes(b"PK")
+    adapter = tmp_path / "union.safetensors" if union else raw
+    model = object()
+    active = 0.0
+    stages = []
+
+    @contextmanager
+    def open_union(path, *, model):
+        assert path == adapter and model == "yue2-3b"
+        yield [(raw, 1.0)]
+
+    @contextmanager
+    def scaled(gain):
+        nonlocal active
+        old, active = active, gain
+        try:
+            yield
+        finally:
+            active = old
+
+    class Native:
+        def response(self):
+            pytest.fail("a finished audio sample should use the native semantic sampler")
+
+    native = Native()
+    native.backend = SimpleNamespace(dummy=False, identity="pinned-mot")
+    native.model = model
+
+    @contextmanager
+    def open_bound(path, *, options, operation, native_request):
+        assert path == adapter
+        assert options == {"device": "cpu", "revision": MODEL_REVISION}
+        assert operation == "response" and native_request == {"token_ids": [1]}
+        stages.append("bound")
+        yield SimpleNamespace(
+            binding=SimpleNamespace(response=native.response, network=SimpleNamespace(scaled=scaled))
+        )
+
+    class Pipeline:
+        weights = {"mot": "pinned-mot"}
+
+        @classmethod
+        @contextmanager
+        def from_pretrained(cls, *_, revision, vae_revision, **kwargs):
+            assert revision == MODEL_REVISION and vae_revision == "decoder-v1"
+            assert kwargs["backend"] == "torch-eager"
+            stages.append("pipeline")
+            yield cls()
+
+        def plan(self, *, request):
+            assert self._model is model
+            return request
+
+        def generate_semantic(self, plan, *, sampling):
+            assert self._model is model
+            assert (plan.style, plan.lyrics, plan.seed, plan.cot) == (
+                "quiet piano", "one verse", 17, "off"
+            )
+            assert sampling == {"max_tokens": 3, "min_tokens": 3}
+            stages.append(("semantic", active))
+            return 1 + active
+
+        def synthesize(self, semantic):
+            assert active == 0
+            return semantic
+
+        def decode(self, value):
+            assert active == 0
+            return [value]
+
+    monkeypatch.setitem(sys.modules, "yue2", SimpleNamespace(YuE2Pipeline=Pipeline))
+    monkeypatch.setitem(sys.modules, "yue2.protocol", SimpleNamespace(SongRequest=SimpleNamespace))
+    monkeypatch.setitem(
+        sys.modules,
+        "particle_slider_merging.union",
+        SimpleNamespace(is_union=lambda path: union, open_union=open_union),
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "particle_sliders.inference",
+        SimpleNamespace(open_inference=open_bound if not union else None),
+    )
+    if union:
+        monkeypatch.setattr(merge_sample, "open_merged", open_bound)
+    monkeypatch.setattr(
+        merge_sample, "_configure_raw_worker", lambda: stages.append("profile"), raising=False
+    )
+    monkeypatch.setattr(merge_sample, "encoder", lambda opts: "ffmpeg")
+
+    def write_wave(path, samples, rate):
+        assert rate == 48000
+        path.write_bytes(str(samples[0]).encode())
+
+    def encode(argv, *, check):
+        assert check
+        wav = Path(argv[argv.index("-i") + 1])
+        Path(argv[-1]).write_bytes(wav.read_bytes())
+
+    monkeypatch.setitem(sys.modules, "soundfile", SimpleNamespace(write=write_wave))
+    monkeypatch.setattr(merge_sample.subprocess, "run", encode)
+    monkeypatch.setattr(sys, "argv", ["yue2-merge-sample"])
+
+    def run(strength):
+        output = tmp_path / f"{strength}.mp3"
+        request = {
+            "model": "yue2-3b",
+            "scene": {"prompt": "quiet piano", "lyrics": "one verse", "seed": 17, "duration_sec": 0.12},
+            "adapter": str(adapter),
+            "output": str(output),
+            "strength": strength,
+            "options": {"device": "cpu", "revision": MODEL_REVISION, "vae_revision": "decoder-v1"},
+        }
+        monkeypatch.setattr(sys, "stdin", StringIO(json.dumps(request)))
+        merge_sample.main()
+        assert json.loads(capsys.readouterr().out)["output"] == str(output)
+        return output
+
+    for strength, expected in [(0.0, b"1.0"), (0.5, b"1.5")]:
+        output = run(strength)
+        assert output.read_bytes() == expected
+    assert stages == [
+        "profile", "pipeline", "bound", ("semantic", 0.0),
+        "profile", "pipeline", "bound", ("semantic", 0.5),
+    ]
+
+    native.backend.identity = "other-weights"
+    output = tmp_path / "0.0.mp3"
+    output.unlink()
+    with pytest.raises(ValueError, match="different model identities"):
+        run(0.0)
+    assert not output.exists()
+
+
+def test_raw_sample_worker_selects_the_recorded_strict_profile():
+    code = """
+from yue2_sliders.merge_sample import _configure_raw_worker
+from yue2_sliders.native_assets import NUMERICAL_PROFILE, numerical_profile
+
+_configure_raw_worker()
+assert numerical_profile({"native_numerical_profile": NUMERICAL_PROFILE})["profile"] == NUMERICAL_PROFILE
+"""
+    subprocess.run([sys.executable, "-c", code], check=True, env=dict(os.environ, CUDA_VISIBLE_DEVICES=""))
