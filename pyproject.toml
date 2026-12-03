@@ -13,6 +13,7 @@ license = {file = "LICENSE"}
 dependencies = ["particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@317e0c1c1a234db5d440ab3fad97f50b62e0a04b#subdirectory=packages/particle-sliders-core", "torch>=2.13,<3", "PyYAML>=6", "safetensors>=0.4", "numpy>=1.26"]
 
 [project.optional-dependencies]
+vibe = ["particle-sliders-vibe @ git+https://github.com/HyperGAN/particle-sliders.git@a911d7f519a932b1dd1a9aea5db0ea2b685e4423#subdirectory=packages/particle-sliders-vibe"]
 merge = ["particle-slider-merging>=0.2,<0.3"]
 native = ["yue2-infer==0.1.6+pg016.torch213"]
 test = ["pytest>=8"]
