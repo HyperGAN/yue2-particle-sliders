@@ -64,9 +64,13 @@ def parse_prompts(raw):
             base[key] = sound_only(value.strip())
         if base["neutral"] == base["positive"]:
             raise ValueError("Neutral and positive styles must differ")
-        unknown = set(item) - {"neutral", "positive", "lyrics", "attributes"}
+        unknown = set(item) - {"neutral", "positive", "lyrics", "attributes", "history_ids"}
         if unknown:
             raise ValueError(f"Unsupported prompt fields: {sorted(unknown)}")
+        history = item.get("history_ids")
+        if "history_ids" in item and (not isinstance(history, list) or not history
+                or any(type(token) is not int or token < 0 for token in history)):
+            raise ValueError("history_ids must be a nonempty list of native semantic IDs")
         attributes = item.get("attributes") or [""]
         if not isinstance(attributes, list) or not all(isinstance(value, str) for value in attributes):
             raise ValueError("attributes must be a list of sound descriptions")
@@ -78,6 +82,7 @@ def parse_prompts(raw):
                     "neutral": f"{prefix} {base['neutral']}".strip(),
                     "positive": f"{prefix} {base['positive']}".strip(),
                     "lyrics": base["lyrics"],
+                    **({"history_ids": history.copy()} if history is not None else {}),
                 }
             )
     return rows, meta

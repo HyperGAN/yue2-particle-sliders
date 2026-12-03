@@ -16,8 +16,11 @@ def prepare_bank(backend, adapter, rows, *, sample_seeds, history_tokens, seed):
         neutral = backend.prefix(row["neutral"], row["lyrics"])
         positive = backend.prefix(row["positive"], row["lyrics"])
         for _ in range(int(sample_seeds)):
-            with adapter.network.scaled(0):
-                history = backend.continuation(neutral, int(history_tokens), int(drawn[len(prepared)]))
+            if "history_ids" in row:
+                history = row["history_ids"]
+            else:
+                with adapter.network.scaled(0):
+                    history = backend.continuation(neutral, int(history_tokens), int(drawn[len(prepared)]))
             if max(len(neutral), len(positive)) + len(history) > limit:
                 raise ValueError("Prompt plus history exceeds the YuE2 context limit")
             prepared.append(adapter.prepare(AudioRow(tuple(neutral + history), tuple(positive + history),
@@ -32,8 +35,18 @@ class PreparedBank:
         if history_tokens >= limit:
             raise ValueError('history must leave room for a native prompt prefix')
         for row in rows:
+            history = row.get("history_ids")
+            length = history_tokens
+            if history is not None:
+                if sample_seeds != 1:
+                    raise ValueError("An explicit semantic history must be used once")
+                if not runtime.dummy:
+                    from yue2.protocol import CODEC_OFFSET, CODEC_SIZE
+                    if any(not CODEC_OFFSET <= token < CODEC_OFFSET + CODEC_SIZE for token in history):
+                        raise ValueError("Explicit YuE2 history contains a non-semantic token")
+                length = len(history)
             if max(len(runtime.prefix(row['neutral'], row['lyrics'])),
-                   len(runtime.prefix(row['positive'], row['lyrics']))) + history_tokens > limit:
+                   len(runtime.prefix(row['positive'], row['lyrics']))) + length > limit:
                 raise ValueError('prompt plus history exceeds the native context limit')
         from particle_sliders.audio import audio_conditions
         self._rows = tuple(prepare_bank(runtime, adapter, rows, sample_seeds=sample_seeds,
