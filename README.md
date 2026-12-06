@@ -31,6 +31,8 @@ Published weights and the listening gallery:
 [ntc-ai/yue2-concept-sliders](https://huggingface.co/ntc-ai/yue2-concept-sliders)
 · [live demo](https://huggingface.co/spaces/ntc-ai/yue2-concept-sliders).
 
+Use the [music vibe trainer](VIBE.md) to collect, fit and qualify a slider from a description of its sound.
+
 ## Samples
 
 Each Off/On pair uses the same neutral caption, lyrics, and seed. Only strength

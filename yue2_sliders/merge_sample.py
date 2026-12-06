@@ -142,8 +142,8 @@ def sample(request, *, configure_raw_worker=False):
     if raw:
         if opts.get("revision") != MODEL_REVISION:
             raise ValueError("A YuE2 RAW render requires its exact model revision")
-        if configure_raw_worker:
-            _configure_raw_worker()
+    if configure_raw_worker and (raw or request.get("strict_music_vibe") is True):
+        _configure_raw_worker()
 
     device = opts.get("device", "cuda:0")
     with ExitStack() as stack:
@@ -231,18 +231,30 @@ def sample(request, *, configure_raw_worker=False):
                 check=True,
             )
             mp3.replace(out)
-    return {"output": str(out), "nsfw_level": scene.get("nsfw_level", "safe")}
+    receipt = {"output": str(out), "nsfw_level": scene.get("nsfw_level", "safe")}
+    if request.get("semantic_history") is True:
+        from yue2.protocol import CODEC_OFFSET
+        # SemanticResult uses codec-relative IDs. The AR prefix takes vocabulary IDs.
+        receipt["semantic_history"] = [int(token) + CODEC_OFFSET for token in semantic.tokens[:24]]
+    return receipt
 
 
 def main():
     request = json.load(sys.stdin)
-    with redirect_stdout(sys.stderr):
-        if sys.argv[1:] == ["--check"]:
-            receipt = check(request)
-        elif not sys.argv[1:]:
-            receipt = sample(request, configure_raw_worker=True)
-        else:
-            raise ValueError("Usage: yue2-merge-sample [--check]")
+    sys.stdout.flush()
+    fd = os.dup(1)
+    try:
+        os.dup2(2, 1)
+        with redirect_stdout(sys.stderr):
+            if sys.argv[1:] == ["--check"]:
+                receipt = check(request)
+            elif not sys.argv[1:]:
+                receipt = sample(request, configure_raw_worker=True)
+            else:
+                raise ValueError("Usage: yue2-merge-sample [--check]")
+    finally:
+        os.dup2(fd, 1)
+        os.close(fd)
     print(json.dumps(receipt))
 
 
