@@ -33,8 +33,11 @@ def host(options, *, check=False):
     from .merge_sample import _configure_raw_worker
     from .response_runtime import verify_runtime
 
+    profile = options.get("formulation", "anima-2b-v2")
+    if profile not in (None, "anima-2b-v2"):
+        raise ValueError("Unknown native audio formulation")
     rates = {"lr", "d_lr_mult", "prior_lr_mult", "preset"}
-    if set(options) - {"cache_dir", "device", "revision", "vae_revision", "memory_budget_gib", "ffmpeg"} - rates:
+    if set(options) - {"cache_dir", "device", "revision", "vae_revision", "memory_budget_gib", "ffmpeg"} - rates - {"formulation"}:
         raise ValueError("Unknown YuE2 vibe runtime option")
     if (options.get("revision", assets.MODEL_REVISION) != assets.MODEL_REVISION
             or options.get("vae_revision", VAE_REVISION) != VAE_REVISION):
@@ -46,16 +49,22 @@ def host(options, *, check=False):
     fit = dict(cache_dir=cache, device=device, revision=assets.MODEL_REVISION, base_precision="bfloat16",
                native_numerical_profile=assets.NUMERICAL_PROFILE, pg_source_profile=assets.PROFILE,
                penalty_input_domain="continuous", **{key: options[key] for key in rates if key in options})
+    if profile:
+        from particle_sliders import anima_v2_audio
+        fit.pop("native_numerical_profile")
+        fit.update(formulation=profile, pg_source_profile=anima_v2_audio.SOURCE)
+        anima_v2_audio.validate(fit)
     if check:
         _configure_raw_worker()
-        verify_runtime(fit)
-        assets.verify_native(fit)
+        if profile is None:
+            verify_runtime(fit)
+            assets.verify_native(fit)
         check_native_sampler("yue2_sliders.merge_sample", MODEL, sample)
     vae = Path(resolve_model(VAE_ID, revision=VAE_REVISION, cache_dir=cache, local_files_only=True))
-    identity = dict(revision=assets.MODEL_REVISION, profile=assets.NUMERICAL_PROFILE,
+    identity = dict(revision=assets.MODEL_REVISION, profile=profile or assets.NUMERICAL_PROFILE,
                     asset_lock_sha256=file_digest(assets.LOCK), vae_revision=VAE_REVISION,
                     vae_sha256=digest(assets.sources(vae)),
                     sampler_sha256=file_digest(Path(__file__).with_name("merge_sample.py")),
                     response="native_shared_semantic_history")
-    return NativeMusicHost(MODEL, "yue2", "yue2_sliders.merge_sample", sample, fit, identity,
+    return NativeMusicHost(MODEL, "yue2-anima-v2" if profile else "yue2", "yue2_sliders.merge_sample", sample, fit, identity,
                            _configure_raw_worker, teacher_rows, history=True)
