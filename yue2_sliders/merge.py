@@ -29,6 +29,13 @@ def is_raw(path):
         )  # Modern torch.save ZIP. read_inference validates the packet.
 
 
+def is_cycle28(path):
+    if is_raw(path):
+        return False
+    with safe_open(str(path), framework="pt", device="cpu") as f:
+        return "audio_slider" in (f.metadata() or {})
+
+
 def _release(path):
     with safe_open(str(path), framework="pt", device="cpu") as f:
         metadata = f.metadata() or {}
@@ -139,6 +146,10 @@ def validate(path, model):
         from particle_slider_merging.native import raw_identity
 
         return raw_identity(path, BACKENDS, identity=raw_cohort)
+    if is_cycle28(path):
+        from particle_sliders.anima_v2_audio import read_record
+        record = read_record(path)
+        return {key: record[key] for key in ("format", "base", "model", "targets", "formulation")}
     return _release(path)
 
 
@@ -162,6 +173,12 @@ def release_rack(runtime, sources):
     with open_rack(sources, model=MODEL) as leaves:
         if not leaves:
             raise ValueError("Select at least one YuE2 adapter")
+        if is_cycle28(leaves[0][0]):
+            from particle_sliders.anima_v2_audio import studio_rack
+            from .anima_v2 import open_slider
+            with studio_rack(leaves, lambda path: open_slider(path, model, runtime.identity)) as scaled:
+                yield scaled
+            return
         records = [_release(path) for path, _ in leaves]
         first = records[0]
         if any(r != first for r in records):
