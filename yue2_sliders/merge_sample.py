@@ -174,15 +174,19 @@ def sample(request, *, configure_raw_worker=False):
                 k: v for k, v in opts.items() if k in ("cache_dir", "revision")
             }
             runtime_opts["device"] = device
+            from particle_sliders.inference import read_inference
+            v2 = not union and read_inference(adapter)["specification"]["backend"] == "yue2-anima-v2"
+            if v2:
+                from .anima_v2 import INFERENCE
             session = stack.enter_context(
                 (open_merged if union else open_inference)(
                     adapter,
                     options=runtime_opts,
                     operation="response",
-                    native_request={"token_ids": [1]},
+                    **({"backend": INFERENCE} if v2 else dict(native_request={"token_ids": [1]})),
                 )
             )
-            native = session.binding.response.__self__
+            native = session.binding.audio_native if v2 else session.binding.response.__self__
             if native.backend.dummy or native.backend.identity != pipe.weights["mot"]:
                 raise ValueError(
                     "YuE2 audio pipeline and native adapter have different model identities"
