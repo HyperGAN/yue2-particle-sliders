@@ -1,4 +1,23 @@
-# YuE2 PG0.16.0 numerical-response lifecycle
+# YuE2 numerical-response lifecycle
+
+For a fresh fit select the `yue2-anima-v2` backend. It loads the pinned BF16 YuE2 weights from a local cache. Each positive/neutral pair shares the sampled continuation. The paired game trains on the final native AR state.
+
+```python
+from particle_sliders.lifecycle import SessionConfig
+from particle_sliders.response import open_response
+
+config = SessionConfig("yue2-anima-v2", "harpsichord", cache_dir="/path/to/hub",
+    device="cuda:0", rows=[
+        dict(neutral="soft piano", positive="plucked harpsichord", lyrics="A new day"),
+        dict(neutral="quiet piano", positive="metallic harpsichord", lyrics="A river runs"),
+    ], steps=1600, batch=2, seed=7, ema_decay=None)
+with open_response(config) as run:
+    run.train()
+    run.checkpoint("training.pt")
+    run.export_inference("raw.pt", selection="raw")
+```
+
+## Archived PG 0.16.0 sessions
 
 Root package 0.4.2 pins core0.16.0 at `317e0c1c1a234db5d440ab3fad97f50b62e0a04b`, with published ParticleGAN0.16.0/tag v0.16.0 and release profile `release-0.16.0`. Public entrypoints remain `yue2_sliders.lifecycle:BACKEND` and `yue2_sliders.response_native:INFERENCE`; the shared core owns all game/update/optimizer/regularizer mathematics. The runtime delegates to `particle_sliders.engine` and checks its complete source lock.
 

@@ -1,8 +1,12 @@
-Current root package: **0.4.2 / core 0.16.0 / ParticleGAN 0.16.0**, pinned to `317e0c1c1a234db5d440ab3fad97f50b62e0a04b` (Python>=3.11). See [installation cohorts](INSTALL-COHORTS.md) and [response lifecycle](LIFECYCLE.md). Native2048-wide responses require explicit `release-0.16.0/continuous`; default auto keeps its width gate. CPU conformance does not qualify new native training or transfer historical LR results.
+# YuE2 Particle Sliders
+
+Fresh Studio audio fits and the installable `yue2-anima-v2` backend use ParticleGAN 0.16.2. Cycle28 addresses Q/K/V/O in all 28 AR decoder layers. The paired critic compares each 2048-wide final AR hidden state to its matched positive target with shared semantic history, a 256×4 bank, rank 16 and sigma 0.15. The CPU fixture exercises RAW inference and exact FULL continuation. [Response lifecycle](LIFECYCLE.md)
+
+The archived `yue2` backend and its 0.16.0 checkpoints use the original 0.4.2 source environment. [Installation cohorts](INSTALL-COHORTS.md)
 
 The original HNDL preview and published audio controls use the source revisions in the [reproduction guide](REPRODUCE.md).
 
-Current finished-audio decision: use existing **cell1 G0.00001 RAW64** at fixed
+The archived finished-audio study selected **cell1 G0.00001 RAW64** at fixed
 D0.018 / bank0.030000000000000002, batch2/horizon128. Its equal-case frozen
 estimated-piano attack-rise ON−OFF mean is **+0.014077682560999588** over four
 matched cases, best of three saved rates. [Exact common options and scope](LEARNING-RATES.md).
@@ -10,11 +14,9 @@ This piano-stem proxy can contain separator leakage/artifacts; it is not human
 listening or general acoustic-quality validation. Reuse the existing search,
 RAW checkpoints, audio and scores; no new search, rerating or extra confirmation.
 The older G0.0001 RAW128 teacher-SSE score0.5525904019655886 remains diagnostic
-history. Defaults and historical release weights are unchanged. Historical
+history. Historical
 training EMA0.9 stays recorded; selection/inference use RAW, and new sessions
 explicitly set `ema_decay=None` without averaging or an EMA comparison.
-
-# YuE2 Particle Sliders
 
 **Calculated memory:** Native BF16 AR response training: **14 GiB GPU / 24 GiB host** at batch 2/256 tokens. The conservative full-length eager music pipeline has a separate **92 GiB GPU** budget. [Full memory ledger and limits](MEMORY.md). These are planning estimates, not measured peaks.
 
