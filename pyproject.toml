@@ -9,11 +9,11 @@ description = "YuE2 native AR hidden-response particle slider lifecycle (integra
 readme = "LIFECYCLE.md"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}
-# Current lifecycle sources and exact official PG release are verified at runtime.
-dependencies = ["particlegan==0.17.0", "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@8b5bdc5fa12877ebf9cf4a87b2dbb8f7c60c4c03#subdirectory=packages/particle-sliders-core", "torch>=2.13,<3", "PyYAML>=6", "safetensors>=0.4", "numpy>=1.26"]
+# The fresh Anima V2 backend uses this pinned core and ParticleGAN release.
+dependencies = ["particlegan==0.17.0", "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@123a1c9f7d37f85d3098b4735a225f8c3a0e6a26#subdirectory=packages/particle-sliders-core", "torch>=2.13,<3", "PyYAML>=6", "safetensors>=0.4", "numpy>=1.26"]
 
 [project.optional-dependencies]
-vibe = ["particle-sliders-vibe @ git+https://github.com/HyperGAN/particle-sliders.git@5caa286f56930b87bf1c0388332eef9606ddfa19#subdirectory=packages/particle-sliders-vibe"]
+vibe = ["particle-sliders-vibe @ git+https://github.com/HyperGAN/particle-sliders.git@c26049ec4531f12ab84e59520372dac684d16800#subdirectory=packages/particle-sliders-vibe"]
 merge = ["particle-slider-merging>=0.2,<0.3"]
 native = ["yue2-infer==0.1.6+pg016.torch213"]
 test = ["pytest>=8"]

@@ -1,17 +1,39 @@
 """The native audio profile, FULL continuation and both RAW exports agree."""
+import pytest
 import torch
 
 from particle_sliders import anima_v2_audio as audio
 from particle_sliders.anima_v2 import PairedFormCritic, pair_condition
 from particle_sliders.inference import open_inference
 from particle_sliders.lifecycle import SessionConfig, read_packet
+from particle_sliders.response import open_response
 from yue2_sliders import anima_v2 as host
 
 
-def test_two_updates_and_native_replay(tmp_path):
+@pytest.fixture
+def config():
     rows = [dict(neutral="plain strings", positive="dry harpsichord", lyrics=part) for part in ("verse", "chorus")]
-    config = SessionConfig(host.BACKEND.name, "native-audio-test", dummy=True,
+    return SessionConfig(host.BACKEND.name, "native-audio-test", dummy=True,
         rows=rows, steps=2, seed=17, batch=2, formulation="anima-2b-v2")
+
+
+def test_installed_current_backend_and_raw_load_at_zero_updates(config):
+    with open_response(config) as run:
+        game = run.game
+        assert game.signature["pg_version"] == "0.17.0"
+        assert game.recipe.critic_formulation == "unified_v17"
+        assert game.recipe.optimizer_family == "unified_v17_equil"
+        ids = list(game.rows[0].row.neutral_ids)
+        expected = game.backend._response(ids, scale=1.).detach().clone()
+        artifact = run.export_inference()
+        assert artifact["origin"]["completed_steps"] == 0
+        assert artifact["origin"]["pg_version"] == "0.17.0"
+
+    with open_inference(artifact, operation="response") as reopened:
+        assert torch.equal(expected, reopened.response(ids=ids, strength=1.))
+
+
+def test_two_updates_and_native_replay(tmp_path, config):
     full = tmp_path / "training.pt"
     raw = tmp_path / "raw.pt"
     weights = tmp_path / "slider.safetensors"
