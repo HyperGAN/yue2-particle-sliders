@@ -3,11 +3,11 @@ import json
 
 import torch
 from particle_sliders import anima_v2_audio as audio
-from particle_sliders.audio import AudioRow
 
 from .backend import YuE2Backend, attention_targets
 from .native_assets import LOCK, MODEL_REVISION, sources
 from .response_binding import YuE2ARResponseAdapter
+from .response_provider import prepare_rows
 
 MODEL = 'yue2-3b'
 
@@ -35,22 +35,6 @@ def build(options):
         identity = {**identity, 'seed': options.get('seed', 7)}
     slider = audio.AudioSlider(attention_targets(backend.model))
     return audio.attach_response(slider, YuE2ARResponseAdapter, backend, identity)
-
-
-def prepare_rows(native, options):
-    from .response_provider import prepare_bank
-    rows = options['rows']
-    if all('history_ids' not in row for row in rows):
-        return prepare_bank(native.backend, native, rows, sample_seeds=options.get('sample_seeds', 2),
-                            history_tokens=options.get('history_tokens', 4), seed=options.get('seed', 7))
-    prepared = []
-    for row in rows:
-        history = tuple(row['history_ids'])
-        pair = [tuple(native.backend.prefix(row[key], row['lyrics'])) + history for key in ('neutral','positive')]
-        if max(map(len, pair)) > native.model.config.max_position_embeddings:
-            raise ValueError('Selected semantic history exceeds native context')
-        prepared.append(native.prepare(AudioRow(*pair, history_tokens=len(history))))
-    return prepared
 
 
 def open_slider(path, model, identity):
