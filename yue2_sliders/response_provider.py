@@ -27,6 +27,29 @@ def prepare_bank(backend, adapter, rows, *, sample_seeds, history_tokens, seed):
                                                     history_tokens=len(history))))
     return prepared
 
+def prepare_rows(native, options):
+    """Prepare the exact reviewed histories, or sample histories for authored rows."""
+    from particle_sliders.audio import AudioRow
+
+    rows = options["rows"]
+    if all("history_ids" not in row for row in rows):
+        return prepare_bank(
+            native.backend, native, rows, sample_seeds=options.get("sample_seeds", 2),
+            history_tokens=options.get("history_tokens", 4), seed=options.get("seed", 7),
+        )
+    prepared = []
+    for row in rows:
+        history = tuple(row["history_ids"])
+        pair = [
+            tuple(native.backend.prefix(row[key], row["lyrics"])) + history
+            for key in ("neutral", "positive")
+        ]
+        if max(map(len, pair)) > native.model.config.max_position_embeddings:
+            raise ValueError("Selected semantic history exceeds native context")
+        prepared.append(native.prepare(AudioRow(*pair, history_tokens=len(history))))
+    return prepared
+
+
 
 class PreparedBank:
     def __init__(self, runtime, adapter, rows, *, sample_seeds, history_tokens, seed):

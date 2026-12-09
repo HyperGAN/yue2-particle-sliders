@@ -23,7 +23,7 @@ from .backend import YuE2Backend
 from .native_assets import file_sha256
 from .response_binding import YuE2ARResponseAdapter
 from .response_native import NativeOwner, native_initialization_rng
-from .response_provider import prepare_bank
+from .response_provider import prepare_rows
 from .slider import ParticleSlider
 
 MODEL = "yue2-ftw-4.6b"
@@ -32,6 +32,7 @@ REVISION = "532edc584eb7d3f127980003462b28f07efb4791"
 FORMULATION = "particle-joint-1600-v1"
 FORMAT = "yue2-ftw-joint-raw-v1"
 DOMAIN = "continuous"
+REVIEWED_HISTORIES = True
 WEIGHTS = {
     "bytes": 9274907648,
     "sha256": "c996d2905b2e7971e362a615dcdd152cf5cd51e19588f6658bca6068bd2079ae",
@@ -148,14 +149,7 @@ def build(options):
                 penalty_input_domain=DOMAIN,
             )
             owner.adapter = native
-            rows = prepare_bank(
-                backend,
-                native,
-                options["rows"],
-                sample_seeds=2,
-                history_tokens=4,
-                seed=seed,
-            )
+            rows = prepare_rows(native, {"rows": options["rows"], "seed": seed})
             critic = ResidualCritic(formulation, rows).to(device)
         native.normalize = critic.joint.normalize
         conditions = audio_conditions(rows)

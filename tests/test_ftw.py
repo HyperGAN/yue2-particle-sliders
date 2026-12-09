@@ -50,3 +50,23 @@ def test_ftw_raw_rack_checks_the_base_and_restores_all_projections(tmp_path):
         ftw.release_rack(SimpleNamespace(model=host, identity={}), [(path, 1.0)]),
     ):
         pytest.fail("a foreign checkpoint must be rejected before attachment")
+
+
+def test_ftw_prepares_both_captions_with_the_recorded_semantic_history():
+    history = [151701, 151702, 151703, 151704]
+    native = SimpleNamespace(
+        backend=SimpleNamespace(
+            prefix=lambda caption, lyrics: [100 if caption == "baseline" else 200, 300],
+        ),
+        model=SimpleNamespace(config=SimpleNamespace(max_position_embeddings=128)),
+        prepare=lambda row: row,
+    )
+    [row] = ftw.prepare_rows(native, {
+        "rows": [{
+            "neutral": "baseline", "positive": "target",
+            "lyrics": "A shared line", "history_ids": history,
+        }],
+    })
+    assert row.neutral_ids == (100, 300, *history)
+    assert row.positive_ids == (200, 300, *history)
+    assert row.history_tokens == len(history)
