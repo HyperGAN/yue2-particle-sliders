@@ -15,9 +15,9 @@ def locked_stamp(model_surface: dict | None = None):
     ``model_surface`` may set learning rates, batch size and data-budget
     fields. Any formulation key, provenance fork, or unknown knob raises.
     """
-    from particle_sliders import winning_formulation
+    from particle_sliders import gmix_formulation
 
-    stamp = winning_formulation()
+    stamp = gmix_formulation()
     if stamp.spec.get("recipe_name") != HUB_RECIPE_NAME:
         raise RuntimeError(
             f"Core pin {CORE_PIN} recipe_name is {stamp.spec.get('recipe_name')!r}, "

@@ -10,7 +10,7 @@ readme = "LIFECYCLE.md"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}
 # The fresh Anima V2 backend uses this pinned core and ParticleGAN release.
-dependencies = ["particlegan==0.17.0", "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@123a1c9f7d37f85d3098b4735a225f8c3a0e6a26#subdirectory=packages/particle-sliders-core", "torch>=2.13,<3", "PyYAML>=6", "safetensors>=0.4", "numpy>=1.26"]
+dependencies = ["particlegan==0.17.0", "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@806be59a3c3fdcb4431e2b70fd59adfd17e0fb3c#subdirectory=packages/particle-sliders-core", "torch>=2.13,<3", "PyYAML>=6", "safetensors>=0.4", "numpy>=1.26"]
 
 [project.optional-dependencies]
 vibe = ["particle-sliders-vibe @ git+https://github.com/HyperGAN/particle-sliders.git@c26049ec4531f12ab84e59520372dac684d16800#subdirectory=packages/particle-sliders-vibe"]
@@ -30,6 +30,7 @@ yue2_sliders = ["lifecycle-runtime.lock.json", "native-assets.lock.json"]
 
 [project.entry-points."particle_sliders.response_backends"]
 yue2-anima-v2 = "yue2_sliders.anima_v2:BACKEND"
+"yue2-ftw-4.6b" = "yue2_sliders.ftw:BACKEND"
 yue2 = "yue2_sliders.lifecycle:BACKEND"
 
 [project.entry-points."particle_sliders.inference_backends"]
@@ -39,6 +40,7 @@ yue2 = "yue2_sliders.response_native:INFERENCE"
 [project.entry-points."particle_sliders.merge_backends"]
 yue2 = "yue2_sliders.merge:merge"
 "yue2-3b" = "yue2_sliders.merge:merge"
+"yue2-ftw-4.6b" = "yue2_sliders.ftw:merge"
 
 [project.scripts]
 yue2-merge-sample = "yue2_sliders.merge_sample:main"

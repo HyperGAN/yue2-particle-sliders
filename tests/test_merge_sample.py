@@ -1,26 +1,30 @@
-from contextlib import contextmanager
-from io import StringIO
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from contextlib import contextmanager
+from io import StringIO
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from yue2_sliders import merge_sample
+from yue2_sliders import ftw, merge_sample
 from yue2_sliders.native_assets import MODEL_REVISION
 
 
-@pytest.mark.parametrize("adapter_kind", ["raw", "raw-union", "release"])
+@pytest.mark.parametrize("adapter_kind", ["raw", "raw-union", "release", "ftw"])
 def test_matched_audio_uses_the_bound_model_and_clock_at_zero(
     tmp_path, monkeypatch, capsys, adapter_kind
 ):
     raw = tmp_path / "raw.pt"
     raw.write_bytes(b"PK")
     union = adapter_kind == "raw-union"
-    release = adapter_kind == "release"
+    is_ftw = adapter_kind == "ftw"
+    release = adapter_kind in ("release", "ftw")
+    model_id = ftw.MODEL if is_ftw else "yue2-3b"
+    revision = ftw.REVISION if is_ftw else MODEL_REVISION
+    identity = ftw.MODEL_IDENTITY if is_ftw else "pinned-mot"
     adapter = raw if adapter_kind == "raw" else tmp_path / "adapter.safetensors"
     if release:
         adapter.write_bytes(b"release")
@@ -62,18 +66,21 @@ def test_matched_audio_uses_the_bound_model_and_clock_at_zero(
 
     @contextmanager
     def open_release(runtime, sources):
-        assert release and runtime.model is model and runtime.identity == "pinned-mot"
+        assert release and runtime.model is model and runtime.identity == identity
         assert sources == [(adapter, 1.0)]
         stages.append("bound")
         yield scaled
 
     class Pipeline:
-        weights = {"mot": "pinned-mot"}
+        def __init__(self):
+            self.weights = {"mot": identity}
 
         @classmethod
         @contextmanager
-        def from_pretrained(cls, *_, revision, vae_revision, **kwargs):
-            assert revision == MODEL_REVISION and vae_revision == "decoder-v1"
+        def from_pretrained(cls, base, *, revision, vae_revision, **kwargs):
+            assert base == (ftw.MODEL_ID if is_ftw else merge_sample.MODEL_ID)
+            assert revision == (ftw.REVISION if is_ftw else MODEL_REVISION)
+            assert vae_revision == "decoder-v1"
             assert kwargs["backend"] == "torch-eager"
             stages.append("pipeline")
             yield cls()
@@ -114,11 +121,14 @@ def test_matched_audio_uses_the_bound_model_and_clock_at_zero(
     monkeypatch.setitem(
         sys.modules,
         "particle_sliders.inference",
-        SimpleNamespace(open_inference=open_bound if not union else None),
+        SimpleNamespace(open_inference=open_bound if not union else None,
+                        read_inference=lambda path: {"specification": {"backend": "yue2"}}),
     )
     if union:
         monkeypatch.setattr(merge_sample, "open_merged", open_bound)
     monkeypatch.setattr(merge_sample, "release_rack", open_release)
+    monkeypatch.setattr(ftw, "release_rack", open_release)
+    monkeypatch.setattr(ftw, "staged_model", lambda opts: None)
     monkeypatch.setattr(
         merge_sample, "_configure_raw_worker", lambda: stages.append("profile"), raising=False
     )
@@ -137,10 +147,10 @@ def test_matched_audio_uses_the_bound_model_and_clock_at_zero(
     monkeypatch.setattr(merge_sample.subprocess, "run", encode)
     monkeypatch.setattr(sys, "argv", ["yue2-merge-sample"])
 
-    def run(strength, revision=MODEL_REVISION):
+    def run(strength, revision=revision):
         output = tmp_path / f"{strength}.mp3"
         request = {
-            "model": "yue2-3b",
+            "model": model_id,
             "scene": {"prompt": "quiet piano", "lyrics": "one verse", "seed": 17, "duration_sec": 0.12},
             "adapter": str(adapter),
             "output": str(output),

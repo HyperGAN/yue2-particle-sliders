@@ -11,6 +11,7 @@ from shutil import which
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
+from . import ftw
 from .defaults import MODEL_ID, VAE_ID
 from .merge import MODEL, is_raw, open_merged, release_rack
 from .native_assets import MODEL_REVISION
@@ -34,7 +35,7 @@ def check(request):
     from yue2.storage import resolve_model
 
     if (
-        request["model"] != MODEL
+        request["model"] not in (MODEL, ftw.MODEL)
         or not callable(YuE2Pipeline.from_pretrained)
         or not soundfile.check_format("WAV")
     ):
@@ -43,11 +44,15 @@ def check(request):
     device = torch.device(options.get("device", "cuda:0"))
     if device.type == "cuda" and (device.index or 0) >= torch.cuda.device_count():
         raise ValueError("Configured YuE2 GPU is unavailable")
-    for model, revision_key in ((MODEL_ID, "revision"), (VAE_ID, "vae_revision")):
+    is_ftw = request["model"] == ftw.MODEL
+    if is_ftw:
+        ftw.staged_model(options)
+    base_model = ftw.MODEL_ID if is_ftw else MODEL_ID
+    for model, revision_key in ((base_model, "revision"), (VAE_ID, "vae_revision")):
         folder = Path(
             resolve_model(
                 model,
-                revision=options.get(revision_key),
+                revision=ftw.REVISION if is_ftw and revision_key == "revision" else options.get(revision_key),
                 cache_dir=options.get("cache_dir"),
                 local_files_only=True,
             )
@@ -102,11 +107,12 @@ def sample(request, *, configure_raw_worker=False):
     from yue2.protocol import SongRequest
 
     if (
-        request["model"] != MODEL
+        request["model"] not in (MODEL, ftw.MODEL)
         or request["scene"].get("modality", "audio") != "audio"
     ):
         raise ValueError("Expected a YuE2 audio sampling request")
     scene, opts = request["scene"], dict(request.get("options") or {})
+    is_ftw = request["model"] == ftw.MODEL
     if set(opts) - {
         "cache_dir",
         "revision",
@@ -116,6 +122,9 @@ def sample(request, *, configure_raw_worker=False):
         "ffmpeg",
     }:
         raise ValueError("Unexpected YuE2 runtime option")
+    if is_ftw:
+        ftw.staged_model(opts)
+        opts["revision"] = ftw.REVISION
     out = Path(request["output"])
     strength = float(request["strength"])
     seconds = float(scene.get("duration_sec") or 10)
@@ -135,12 +144,12 @@ def sample(request, *, configure_raw_worker=False):
     adapter = Path(request["adapter"]) if request.get("adapter") else None
     union = adapter is not None and is_union(adapter)
     if union:
-        with open_union(adapter, model=MODEL) as leaves:
+        with open_union(adapter, model=request["model"]) as leaves:
             raw = is_raw(leaves[0][0])
     else:
         raw = adapter is not None and is_raw(adapter)
     if raw:
-        if opts.get("revision") != MODEL_REVISION:
+        if is_ftw or opts.get("revision") != MODEL_REVISION:
             raise ValueError("A YuE2 RAW render requires its exact model revision")
     if configure_raw_worker and (raw or request.get("strict_music_vibe") is True):
         _configure_raw_worker()
@@ -149,7 +158,7 @@ def sample(request, *, configure_raw_worker=False):
     with ExitStack() as stack:
         pipe = stack.enter_context(
             YuE2Pipeline.from_pretrained(
-                MODEL_ID,
+                ftw.MODEL_ID if is_ftw else MODEL_ID,
                 vae=VAE_ID,
                 revision=opts.get("revision"),
                 vae_revision=opts.get("vae_revision"),
@@ -162,6 +171,9 @@ def sample(request, *, configure_raw_worker=False):
                 memory_budget_gib=opts.get("memory_budget_gib", 16),
             )
         )
+
+        if is_ftw and pipe.weights["mot"] != ftw.MODEL_IDENTITY:
+            raise ValueError("Loaded FTW weights differ from the pinned snapshot")
 
         def scale(value):
             return nullcontext()
@@ -197,7 +209,8 @@ def sample(request, *, configure_raw_worker=False):
             runtime = SimpleNamespace(
                 model=pipe._load_model(), dummy=False, identity=pipe.weights["mot"]
             )
-            scale = stack.enter_context(release_rack(runtime, [(adapter, 1.0)]))
+            rack = ftw.release_rack if is_ftw else release_rack
+            scale = stack.enter_context(rack(runtime, [(adapter, 1.0)]))
         song = SongRequest(
             style=style, lyrics=lyrics, seed=int(scene["seed"]), cot="off"
         )

@@ -169,7 +169,9 @@ class YuE2Backend:
             self.model.to("cpu").requires_grad_(False)
             return
         if model_id != MODEL_ID:
-            raise ValueError(f"This product trains {MODEL_ID}")
+            from .ftw import MODEL_ID as FTW_MODEL_ID
+            if model_id != FTW_MODEL_ID:
+                raise ValueError(f"Unsupported YuE2 checkpoint: {model_id}")
         config_cls, model_cls = require_yue2()
         from yue2.storage import model_identity, resolve_model
         from yue2.tokenization_yue2 import YuE2TextTokenizer

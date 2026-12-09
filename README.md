@@ -2,6 +2,10 @@
 
 Fresh Studio audio fits and the installable `yue2-anima-v2` backend use ParticleGAN 0.17.0 with `unified_v17`. Cycle28 addresses Q/K/V/O in all 28 AR decoder layers. The paired critic compares each 2048-wide final AR hidden state to its matched positive target with shared semantic history, a 256×4 bank, rank 16 and sigma 0.15. The two-update pretrained check ran with ParticleGAN 0.16.2 and resumed from FULL at step one. Reopening RAW reproduced both strengths exactly on the native AR response and measured an edit L2 of 0.6816. Listening and held-out transition ranking remain unmeasured. [Response lifecycle](LIFECYCLE.md) · [Pretrained proof](docs/receipts/anima-v2-native.json)
 
+## YuE2 RS FTW 4.6B
+
+`yue2-ftw-4.6b` uses Goldhub’s BF16 snapshot at `532edc584eb7d3f127980003462b28f07efb4791`. Training uses the shared `particle-joint-1600-v1` single-pass joint soft-min critic, rank-8 routed attachments on Q/K/V/O across all 38 score layers, and ParticleGAN 0.17.0 (`unified_v17`). Teachers and students share the same sampled semantic history. The rendered sound uses the base sound tower and the standard YuE2 VAE. Native adapters and signed unions require the FTW checkpoint. [Model card](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)
+
 The archived `yue2` backend and its 0.16.0 checkpoints use the original 0.4.2 source environment with shared core `317e0c1c1a234db5d440ab3fad97f50b62e0a04b`. [Installation cohorts](INSTALL-COHORTS.md)
 
 The original HNDL preview and published audio controls use the source revisions in the [reproduction guide](REPRODUCE.md).
