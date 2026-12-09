@@ -1,8 +1,8 @@
 # YuE2 Particle Sliders
 
-Fresh Studio audio fits and the installable `yue2-anima-v2` backend use ParticleGAN 0.16.2. Cycle28 addresses Q/K/V/O in all 28 AR decoder layers. The paired critic compares each 2048-wide final AR hidden state to its matched positive target with shared semantic history, a 256×4 bank, rank 16 and sigma 0.15. A two-update pretrained check resumed from FULL at step one. Reopening RAW reproduced both strengths exactly on the native AR response and measured an edit L2 of 0.6816. Listening and held-out transition ranking remain unmeasured. [Response lifecycle](LIFECYCLE.md) · [Pretrained proof](docs/receipts/anima-v2-native.json)
+Fresh Studio audio fits and the installable `yue2-anima-v2` backend use ParticleGAN 0.17.0 with `unified_v17`. Cycle28 addresses Q/K/V/O in all 28 AR decoder layers. The paired critic compares each 2048-wide final AR hidden state to its matched positive target with shared semantic history, a 256×4 bank, rank 16 and sigma 0.15. The two-update pretrained check ran with ParticleGAN 0.16.2 and resumed from FULL at step one. Reopening RAW reproduced both strengths exactly on the native AR response and measured an edit L2 of 0.6816. Listening and held-out transition ranking remain unmeasured. [Response lifecycle](LIFECYCLE.md) · [Pretrained proof](docs/receipts/anima-v2-native.json)
 
-The archived `yue2` backend and its 0.16.0 checkpoints use the original 0.4.2 source environment. [Installation cohorts](INSTALL-COHORTS.md)
+The archived `yue2` backend and its 0.16.0 checkpoints use the original 0.4.2 source environment with shared core `317e0c1c1a234db5d440ab3fad97f50b62e0a04b`. [Installation cohorts](INSTALL-COHORTS.md)
 
 The original HNDL preview and published audio controls use the source revisions in the [reproduction guide](REPRODUCE.md).
 
@@ -59,7 +59,8 @@ For the **YuE2 Particle Slider (ntc-ai)** node, follow the [archived Comfy setup
 | Path | Role |
 |---|---|
 | `yue2_sliders/` | AR backend, routed slider hooks, and shared response APIs |
-| `yue2_sliders.lifecycle` | Current training entry point for the shared CLI |
+| `yue2_sliders.anima_v2` | Current training entry point for the shared CLI |
+| `yue2_sliders.lifecycle` | Archived training entry point for the 0.16.0 environment |
 | `configs/yue2/` | Run configs, prompts, `model.lock.json`, sample cards |
 | `particle-sliders-core` | Shared engine, routed bridge and audio adapters |
 
