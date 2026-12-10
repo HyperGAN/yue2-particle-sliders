@@ -1,4 +1,8 @@
-"""Current YuE2 audio slider: cycle28 at every AR attention projection."""
+"""Archived YuE2 audio slider: cycle28 (anima-2b-v2) at every AR attention projection.
+
+Fresh fits use ``yue2_sliders.joint2``; this backend keeps published cycle28
+RAWs and FULL packets replaying.
+"""
 import json
 
 import torch
@@ -12,7 +16,7 @@ from .response_provider import prepare_rows
 MODEL = 'yue2-3b'
 
 
-def build(options):
+def build(options, audio=audio):
     device = options.get('device', 'cpu' if options.get('dummy') else 'cuda:0')
     dummy = options.get('dummy', False)
     if options.get('revision', MODEL_REVISION) != MODEL_REVISION:

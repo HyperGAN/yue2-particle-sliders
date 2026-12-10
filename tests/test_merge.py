@@ -97,3 +97,38 @@ def test_raw_seed_identity_requires_the_same_frozen_model():
     inconsistent["specification"]["configuration"]["base_seed"] = 81
     with pytest.raises(ValueError, match="consistent source seed"):
         raw_cohort(inconsistent)
+
+
+@pytest.mark.parametrize("profile", ["joint2", "anima_v2"])
+def test_paired_audio_raws_load_by_their_recorded_format(tmp_path, profile):
+    from importlib import import_module
+
+    from yue2_sliders.merge import paired_profile, validate
+
+    audio = import_module(f"particle_sliders.{profile}_audio")
+    model = TinyYuE2().eval().requires_grad_(False)
+    identity = {"dummy": True, "seed": 5}
+    source = audio.AudioSlider(attention_targets(model))
+    try:
+        with torch.no_grad():
+            for layer in source.adapters.values():
+                layer.up.weight.normal_(std=0.05)
+    finally:
+        source.close()
+    record = dict(format=audio.FORMAT, model="yue2-3b", formulation=audio.profile.geometry(),
+                  base=identity, targets=source.targets, completed_steps=1,
+                  pg_version=audio.profile.PG_VERSION)
+    path = tmp_path / "paired.safetensors"
+    save_file({k: v.detach().float().contiguous() for k, v in source.state_dict().items()}, str(path),
+              metadata={"audio_slider": json.dumps(record, sort_keys=True)})
+    assert paired_profile(path)[0] is audio
+    assert validate(path, "yue2-3b")["format"] == audio.FORMAT
+    probe = torch.randn(2, 32)
+    target = list(attention_targets(model).values())[-1]
+    base = target(probe)
+    with release_rack(SimpleNamespace(model=model, identity=identity), [(path, 1.0)]) as scale:
+        with scale(0):
+            torch.testing.assert_close(target(probe), base, rtol=0, atol=0)
+        with scale(1):
+            assert not torch.equal(target(probe), base)
+    assert torch.equal(target(probe), base)
