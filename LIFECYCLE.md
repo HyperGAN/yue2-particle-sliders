@@ -1,6 +1,6 @@
 # YuE2 numerical-response lifecycle
 
-For a fresh fit select the `yue2-joint2` backend (`particle-joint2-r16-v1`). Archived cycle28 RAWs and FULL packets replay through `yue2-anima-v2`. It loads the pinned BF16 YuE2 weights from a local cache. Each positive/neutral pair shares the sampled continuation. The paired game trains on the final native AR state.
+For a fresh fit select the `yue2-joint2` backend (`particle-joint2-r16-v1`). Archived cycle28 RAWs replay through `yue2-anima-v2`. A FULL binds the source of every module its backend, network and critic reach, so an archived FULL packet resumes with the product revision that wrote it. It loads the pinned BF16 YuE2 weights from a local cache. Each positive/neutral pair shares the sampled continuation. The paired game trains on the final native AR state.
 
 ```python
 from particle_sliders.lifecycle import SessionConfig
