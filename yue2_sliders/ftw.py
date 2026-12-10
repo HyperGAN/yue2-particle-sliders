@@ -1,4 +1,9 @@
-"""FTW 4.6B native YuE2 score-tower sliders using the shared joint critic."""
+"""FTW 4.6B native YuE2 score-tower sliders using the shared joint critic.
+
+Fresh fits train the current stamp, ``particle-joint2-r16-v1`` from
+``winning_formulation()``. Archived ``particle-joint-1600-v1`` (soft-min)
+adapters still load with ``joint_softmin_formulation()``.
+"""
 
 import json
 from contextlib import contextmanager
@@ -7,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import torch
-from particle_sliders import winning_formulation
+from particle_sliders import joint_softmin_formulation, winning_formulation
 from particle_sliders.audio import audio_conditions
 from particle_sliders.engine import (
     PG_SOURCE_PROFILE,
@@ -29,7 +34,8 @@ from .slider import ParticleSlider
 MODEL = "yue2-ftw-4.6b"
 MODEL_ID = "goldhub/YuE2-RS-FTW-4.6B"
 REVISION = "532edc584eb7d3f127980003462b28f07efb4791"
-FORMULATION = "particle-joint-1600-v1"
+FORMULATION = "particle-joint2-r16-v1"
+ARCHIVED_FORMULATION = "particle-joint-1600-v1"
 FORMAT = "yue2-ftw-joint-raw-v1"
 DOMAIN = "continuous"
 REVIEWED_HISTORIES = True
@@ -45,10 +51,27 @@ TOKENIZER_SHA256 = "b2b1b8dfb5cc5f024bafc373121c6aba3f66f9a5a0269e243470a1de16a3
 
 
 def stamp():
+    """The stamp fresh FTW fits train on."""
     result = winning_formulation()
-    if result.formulation_id != FORMULATION or result.spec["critic"] != "joint":
-        raise ValueError("FTW requires the shared particle-joint-1600-v1 formulation")
+    if result.formulation_id != FORMULATION or result.spec["critic"] != "joint2":
+        raise ValueError("FTW requires the shared particle-joint2-r16-v1 formulation")
     return result
+
+
+def archived_stamp():
+    """The retired soft-min stamp that archived FTW adapters were trained on."""
+    result = joint_softmin_formulation()
+    if result.formulation_id != ARCHIVED_FORMULATION or result.spec["critic"] != "joint":
+        raise ValueError("Archived FTW adapters require the particle-joint-1600-v1 soft-min stamp")
+    return result
+
+
+def stamp_for(formulation):
+    if formulation == FORMULATION:
+        return stamp()
+    if formulation == ARCHIVED_FORMULATION:
+        return archived_stamp()
+    raise ValueError(f"Unknown FTW formulation {formulation!r}")
 
 
 def staged_model(options):
@@ -107,7 +130,7 @@ class NormalizedResponse(YuE2ARResponseAdapter):
 
 
 def check(options):
-    from particle_sliders.anima_v2_audio import check_engine
+    from particle_sliders.joint2_audio import check_engine
 
     from .backend import require_yue2
 
@@ -250,7 +273,7 @@ def validate(path, model):
         or record.get("format") != FORMAT
         or record.get("revision") != REVISION
         or record.get("base") != MODEL_IDENTITY
-        or record.get("formulation") != FORMULATION
+        or record.get("formulation") not in (FORMULATION, ARCHIVED_FORMULATION)
         or record.get("targets") != paths
         or record.get("pg_version") != PG_VERSION
         or type(record.get("completed_steps")) is not int
@@ -282,14 +305,16 @@ def release_rack(runtime, sources):
     if runtime.identity != MODEL_IDENTITY:
         raise ValueError("FTW adapter requires its original base checkpoint")
     model = runtime.model
-    owner = NativeOwner(
-        model, slider_factory=lambda host: ParticleSlider(host, stamp())
-    )
     with open_rack(sources, model=MODEL) as leaves:
         if not leaves:
             raise ValueError("Select at least one FTW adapter")
-        for path, _ in leaves:
-            validate(path, MODEL)
+        formulations = {validate(path, MODEL)["formulation"] for path, _ in leaves}
+        if len(formulations) != 1:
+            raise ValueError("FTW adapters in one rack must share a formulation")
+        formulation = stamp_for(formulations.pop())
+        owner = NativeOwner(
+            model, slider_factory=lambda host: ParticleSlider(host, formulation)
+        )
         undo = None
         try:
             slider = owner.attach_slider(model)

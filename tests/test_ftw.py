@@ -11,11 +11,12 @@ from yue2_sliders.response_native import NativeOwner
 from yue2_sliders.slider import ParticleSlider
 
 
-def test_ftw_raw_rack_checks_the_base_and_restores_all_projections(tmp_path):
+@pytest.mark.parametrize("formulation", [ftw.FORMULATION, ftw.ARCHIVED_FORMULATION])
+def test_ftw_raw_rack_checks_the_base_and_restores_all_projections(tmp_path, formulation):
     host = TinyYuE2(_TinyConfig(num_hidden_layers=38)).eval()
     runtime = SimpleNamespace(model=host, identity=ftw.MODEL_IDENTITY)
     owner = NativeOwner(
-        host, slider_factory=lambda model: ParticleSlider(model, ftw.stamp())
+        host, slider_factory=lambda model: ParticleSlider(model, ftw.stamp_for(formulation))
     )
     slider = owner.attach_slider(host)
     with torch.no_grad():
@@ -27,7 +28,7 @@ def test_ftw_raw_rack_checks_the_base_and_restores_all_projections(tmp_path):
         "model": ftw.MODEL,
         "revision": ftw.REVISION,
         "base": ftw.MODEL_IDENTITY,
-        "formulation": ftw.FORMULATION,
+        "formulation": formulation,
         "targets": slider.target_names,
         "completed_steps": 1,
         "pg_version": ftw.PG_VERSION,
@@ -70,3 +71,20 @@ def test_ftw_prepares_both_captions_with_the_recorded_semantic_history():
     assert row.neutral_ids == (100, 300, *history)
     assert row.positive_ids == (200, 300, *history)
     assert row.history_tokens == len(history)
+
+
+def test_ftw_trains_the_current_stamp_and_loads_the_archived_one():
+    from particle_sliders import joint_softmin_formulation, winning_formulation
+
+    assert ftw.stamp() is winning_formulation()
+    assert ftw.stamp().formulation_id == ftw.FORMULATION == "particle-joint2-r16-v1"
+    assert ftw.stamp().spec["critic"] == "joint2"
+    archived = ftw.archived_stamp()
+    assert archived.formulation_id == joint_softmin_formulation().formulation_id == "particle-joint-1600-v1"
+    assert archived.spec["critic"] == "joint"
+    settings = ftw.fixed_settings()
+    assert (settings["rank"], settings["alpha"]) == (16, 8.0)
+    assert (settings["generator_lr"], settings["critic_lr"], settings["prior_lr"]) == (
+        archived.spec["g_lr"], archived.spec["d_lr"], archived.spec["particle_lr"])
+    with pytest.raises(ValueError, match="Unknown FTW formulation"):
+        ftw.stamp_for("anima-2b-v2")

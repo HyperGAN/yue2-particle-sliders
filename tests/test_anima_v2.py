@@ -1,20 +1,38 @@
-"""The native audio profile, FULL continuation and both RAW exports agree."""
+"""The native audio profiles, FULL continuation and both RAW exports agree.
+
+The fresh joint2 backend and the archived cycle28 backend run the same checks.
+"""
+from types import SimpleNamespace
+
 import pytest
 import torch
 
-from particle_sliders import anima_v2_audio as audio
+from particle_sliders import anima_v2_audio, joint2_audio
 from particle_sliders.anima_v2 import PairedFormCritic, pair_condition
 from particle_sliders.inference import open_inference
+from particle_sliders.joint2 import JointComparatorCritic
 from particle_sliders.lifecycle import SessionConfig, read_packet
 from particle_sliders.response import open_response
-from yue2_sliders import anima_v2 as host
+from yue2_sliders import anima_v2, joint2
+
+PROFILES = {
+    "joint2": SimpleNamespace(host=joint2, audio=joint2_audio, critic=JointComparatorCritic,
+                              formulation="particle-joint2-r16-v1"),
+    "cycle28": SimpleNamespace(host=anima_v2, audio=anima_v2_audio, critic=PairedFormCritic,
+                               formulation="anima-2b-v2"),
+}
+
+
+@pytest.fixture(params=sorted(PROFILES))
+def profile(request):
+    return PROFILES[request.param]
 
 
 @pytest.fixture
-def config():
+def config(profile):
     rows = [dict(neutral="plain strings", positive="dry harpsichord", lyrics=part) for part in ("verse", "chorus")]
-    return SessionConfig(host.BACKEND.name, "native-audio-test", dummy=True,
-        rows=rows, steps=2, seed=17, batch=2, formulation="anima-2b-v2")
+    return SessionConfig(profile.host.BACKEND.name, "native-audio-test", dummy=True,
+        rows=rows, steps=2, seed=17, batch=2, formulation=profile.formulation)
 
 
 def test_installed_current_backend_and_raw_load_at_zero_updates(config):
@@ -33,7 +51,8 @@ def test_installed_current_backend_and_raw_load_at_zero_updates(config):
         assert torch.equal(expected, reopened.response(ids=ids, strength=1.))
 
 
-def test_two_updates_and_native_replay(tmp_path, config):
+def test_two_updates_and_native_replay(tmp_path, config, profile):
+    host, audio = profile.host, profile.audio
     full = tmp_path / "training.pt"
     raw = tmp_path / "raw.pt"
     weights = tmp_path / "slider.safetensors"
@@ -42,7 +61,7 @@ def test_two_updates_and_native_replay(tmp_path, config):
         assert game.signature["pg_version"] == "0.17.0"
         assert game.prior.z is game.backend.slider.particles
         assert tuple(game.prior.z.shape) == (256, 4)
-        assert isinstance(game.critic, PairedFormCritic)
+        assert isinstance(game.critic, profile.critic)
         assert game.sigma == .15 and game.response_scale == 1.
         row = game.rows[0]
         torch.testing.assert_close(game.provider.conditions(torch.tensor([0])),

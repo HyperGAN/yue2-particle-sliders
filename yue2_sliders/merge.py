@@ -30,10 +30,29 @@ def is_raw(path):
 
 
 def is_cycle28(path):
+    """True for a paired audio RAW: the current joint2 format or an archived cycle28 one."""
     if is_raw(path):
         return False
     with safe_open(str(path), framework="pt", device="cpu") as f:
         return "audio_slider" in (f.metadata() or {})
+
+
+def paired_profile(path):
+    """(core audio module, YuE2 host module) that own a paired audio RAW, chosen by its recorded format."""
+    from particle_sliders import anima_v2_audio, joint2_audio
+    with safe_open(str(path), framework="pt", device="cpu") as f:
+        fmt = json.loads((f.metadata() or {})["audio_slider"]).get("format")
+    if fmt == joint2_audio.FORMAT:
+        from . import joint2 as host
+        return joint2_audio, host
+    if fmt == anima_v2_audio.FORMAT:
+        from . import anima_v2 as host
+        return anima_v2_audio, host
+    raise ValueError("Unsupported YuE2 paired audio RAW format")
+
+
+def open_paired(path, model, identity):
+    return paired_profile(path)[1].open_slider(path, model, identity)
 
 
 def _release(path):
@@ -147,8 +166,7 @@ def validate(path, model):
 
         return raw_identity(path, BACKENDS, identity=raw_cohort)
     if is_cycle28(path):
-        from particle_sliders.anima_v2_audio import read_record
-        record = read_record(path)
+        record = paired_profile(path)[0].read_record(path)
         return {key: record[key] for key in ("format", "base", "model", "targets", "formulation")}
     return _release(path)
 
@@ -174,9 +192,8 @@ def release_rack(runtime, sources):
         if not leaves:
             raise ValueError("Select at least one YuE2 adapter")
         if is_cycle28(leaves[0][0]):
-            from particle_sliders.anima_v2_audio import studio_rack
-            from .anima_v2 import open_slider
-            with studio_rack(leaves, lambda path: open_slider(path, model, runtime.identity)) as scaled:
+            from particle_sliders.joint2_audio import studio_rack
+            with studio_rack(leaves, lambda path: open_paired(path, model, runtime.identity)) as scaled:
                 yield scaled
             return
         records = [_release(path) for path, _ in leaves]

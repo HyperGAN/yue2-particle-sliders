@@ -1,12 +1,12 @@
 # YuE2 numerical-response lifecycle
 
-For a fresh fit select the `yue2-anima-v2` backend. It loads the pinned BF16 YuE2 weights from a local cache. Each positive/neutral pair shares the sampled continuation. The paired game trains on the final native AR state.
+For a fresh fit select the `yue2-joint2` backend (`particle-joint2-r16-v1`). Archived cycle28 RAWs and FULL packets replay through `yue2-anima-v2`. It loads the pinned BF16 YuE2 weights from a local cache. Each positive/neutral pair shares the sampled continuation. The paired game trains on the final native AR state.
 
 ```python
 from particle_sliders.lifecycle import SessionConfig
 from particle_sliders.response import open_response
 
-config = SessionConfig("yue2-anima-v2", "harpsichord", cache_dir="/path/to/hub",
+config = SessionConfig("yue2-joint2", "harpsichord", cache_dir="/path/to/hub",
     device="cuda:0", rows=[
         dict(neutral="soft piano", positive="plucked harpsichord", lyrics="A new day"),
         dict(neutral="quiet piano", positive="metallic harpsichord", lyrics="A river runs"),

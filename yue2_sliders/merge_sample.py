@@ -187,8 +187,11 @@ def sample(request, *, configure_raw_worker=False):
             }
             runtime_opts["device"] = device
             from particle_sliders.inference import read_inference
-            v2 = not union and read_inference(adapter)["specification"]["backend"] == "yue2-anima-v2"
-            if v2:
+            paired = None if union else read_inference(adapter)["specification"]["backend"]
+            v2 = paired in ("yue2-joint2", "yue2-anima-v2")
+            if paired == "yue2-joint2":
+                from .joint2 import INFERENCE
+            elif v2:
                 from .anima_v2 import INFERENCE
             session = stack.enter_context(
                 (open_merged if union else open_inference)(
