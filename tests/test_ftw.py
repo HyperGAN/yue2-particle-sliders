@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -6,7 +7,7 @@ import torch
 from safetensors.torch import save_file
 
 from yue2_sliders import ftw
-from yue2_sliders.backend import TinyYuE2, _TinyConfig, attention_targets
+from yue2_sliders.backend import TinyYuE2, YuE2Backend, _TinyConfig, attention_targets
 from yue2_sliders.response_native import NativeOwner
 from yue2_sliders.slider import ParticleSlider
 
@@ -24,7 +25,7 @@ def test_ftw_raw_rack_checks_the_base_and_restores_all_projections(tmp_path, for
             adapter.lora_up.weight.fill_(0.05)
     path = tmp_path / "ftw.safetensors"
     header = {
-        "format": ftw.FORMAT,
+        "format": ftw.ROUTED_FORMAT,
         "model": ftw.MODEL,
         "revision": ftw.REVISION,
         "base": ftw.MODEL_IDENTITY,
@@ -88,3 +89,53 @@ def test_ftw_trains_the_current_stamp_and_loads_the_archived_one():
         archived.spec["g_lr"], archived.spec["d_lr"], archived.spec["particle_lr"])
     with pytest.raises(ValueError, match="Unknown FTW formulation"):
         ftw.stamp_for("anima-2b-v2")
+
+
+def test_ftw_shared_game_full_resume_and_rack(tmp_path, monkeypatch):
+    from particle_sliders import joint2
+    from particle_sliders.joint2_game import Joint2Game
+    from particle_sliders.lifecycle import SessionConfig, read_packet
+
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(64)
+        host = YuE2Backend(dummy=True)
+        host.model = TinyYuE2(_TinyConfig(hidden_size=128, num_hidden_layers=38)).eval().requires_grad_(False)
+    host.prefix = lambda text, lyrics: [1, {"neutral": 2, "target": 3}[text]]
+    host.identity = ftw.MODEL_IDENTITY
+    monkeypatch.setattr(ftw, "YuE2Backend", lambda *args, **kwargs: host)
+    capabilities = replace(ftw.BACKEND.capabilities, response_shape=(1, 128))
+    backend = replace(ftw.BACKEND, capabilities=capabilities, validate=lambda options: None)
+    rows = [dict(neutral="neutral", positive="target", lyrics="line", history_ids=[i]) for i in (4, 5)]
+    config = SessionConfig(ftw.MODEL, "ftw-test", device="cpu", steps=2, rows=rows,
+                           formulation=ftw.FORMULATION)
+    projected = list(attention_targets(host.model).values())
+    with backend.open(config) as run:
+        game = run.game
+        slider = game.backend.slider
+        assert isinstance(game, Joint2Game)
+        for key, value in joint2.geometry().items():
+            assert game.signature["formulation"][key] == value
+        assert len(slider.adapters) == 152
+        assert {id(branch.net) for branch in slider.adapters.values()} == {id(slider.net)}
+        assert slider.particles.shape == (256, 4)
+        assert game.critic.joint.channels == 64
+        probe = game.rows[0]
+        condition = joint2.pair_condition(probe.target, probe.neutral)
+        assert game.critic(torch.zeros_like(probe.target), condition).item() == 0
+        run.train(stop_after=1)
+        run.checkpoint(tmp_path / "full.pt")
+        run.train(stop_after=2)
+        expected = game.backend.sample(probe)
+    assert all("forward" not in vars(target) for target in projected)
+
+    raw = tmp_path / "resumed.safetensors"
+    with backend.open(config) as run:
+        run.restore(read_packet(tmp_path / "full.pt"))
+        run.train(stop_after=2)
+        torch.testing.assert_close(run.game.backend.sample(probe), expected, atol=0, rtol=0)
+        ftw.write_slider(run, raw)
+    assert ftw.validate(raw, ftw.MODEL)["format"] == ftw.FORMAT
+    with ftw.release_rack(host, [(raw, 1.)]) as scale, scale(1.):
+        actual = host.hidden(list(probe.row.neutral_ids), checkpointing=False)[:, -1]
+        torch.testing.assert_close(actual, expected, atol=0, rtol=0)
+    assert all("forward" not in vars(target) for target in projected)
