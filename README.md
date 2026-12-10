@@ -1,6 +1,6 @@
 # YuE2 Particle Sliders
 
-Fresh Studio audio fits and the installable `yue2-joint2` backend use the `particle-joint2-r16-v1` formulation, the current leaderboard winner, on core 0.17.0 and ParticleGAN 0.17.0 with `unified_v17`. Shared-net rank-16 branches (alpha 8, zero-initialized up) address Q/K/V/O in all 28 AR decoder layers, each with its own router into one shared 256×4 bank and one shared width-384 mixing net. The joint2 critic reads each [candidate, target, neutral] triplet of the 2048-wide final AR hidden state, with shared semantic history, and scores `0.5 * (J(c, t, n) - J(t, c, n))`, so the target itself scores exactly zero; sigma is 0.15. Archived cycle28 RAWs and FULL packets still load through `yue2-anima-v2`. The two-update pretrained check predates the joint2 port: it trained cycle28 with ParticleGAN 0.16.2 and resumed from FULL at step one. Reopening RAW reproduced both strengths exactly on the native AR response and measured an edit L2 of 0.6816. Listening and held-out transition ranking remain unmeasured. [Response lifecycle](LIFECYCLE.md) · [Pretrained proof](docs/receipts/anima-v2-native.json)
+Fresh Studio audio fits and the installable `yue2-joint2` backend use the `particle-joint2-r16-v1` formulation, the current leaderboard winner, on core 0.17.0 and ParticleGAN 0.17.0 with `unified_v17`. Shared-net rank-16 branches (alpha 8, zero-initialized up) address Q/K/V/O in all 28 AR decoder layers, each with its own router into one shared 256×4 bank and one shared width-384 mixing net. The joint2 critic reads each [candidate, target, neutral] triplet of the 2048-wide final AR hidden state, with shared semantic history, and scores `0.5 * (J(c, t, n) - J(t, c, n))`, so the target itself scores exactly zero; sigma is 0.15. Archived cycle28 RAWs still load through `yue2-anima-v2`; archived FULL packets resume with the product revision that wrote them. The two-update pretrained check predates the joint2 port: it trained cycle28 with ParticleGAN 0.16.2 and resumed from FULL at step one. Reopening RAW reproduced both strengths exactly on the native AR response and measured an edit L2 of 0.6816. Listening and held-out transition ranking remain unmeasured. [Response lifecycle](LIFECYCLE.md) · [Pretrained proof](docs/receipts/anima-v2-native.json)
 
 ## YuE2 RS FTW 4.6B
 
@@ -64,7 +64,7 @@ For the **YuE2 Particle Slider (ntc-ai)** node, follow the [archived Comfy setup
 |---|---|
 | `yue2_sliders/` | AR backend, routed slider hooks, and shared response APIs |
 | `yue2_sliders.joint2` | Current training entry point for the shared CLI |
-| `yue2_sliders.anima_v2` | Archived cycle28 RAW and FULL replay |
+| `yue2_sliders.anima_v2` | Archived cycle28 RAW replay; FULLs resume on the revision that wrote them |
 | `yue2_sliders.lifecycle` | Archived training entry point for the 0.16.0 environment |
 | `configs/yue2/` | Run configs, prompts, `model.lock.json`, sample cards |
 | `particle-sliders-core` | Shared engine, routed bridge and audio adapters |
