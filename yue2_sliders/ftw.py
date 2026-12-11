@@ -1,30 +1,19 @@
-"""FTW 4.6B native YuE2 score-tower sliders using the shared joint critic.
-
-Fresh fits train the current stamp, ``particle-joint2-r16-v1`` from
-``winning_formulation()``. Archived ``particle-joint-1600-v1`` (soft-min)
-adapters still load with ``joint_softmin_formulation()``.
-"""
+"""FTW 4.6B score-tower training and playback with native YuE2 conditioning."""
 
 import json
 from contextlib import contextmanager
-from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
 import torch
-from particle_sliders import joint_softmin_formulation, winning_formulation
-from particle_sliders.audio import audio_conditions
-from particle_sliders.engine import (
-    PG_SOURCE_PROFILE,
-    PG_VERSION,
-    ConditionalParticleGAN,
-    _validate_module,
-)
+from particle_sliders import joint2, joint2_audio, joint_softmin_formulation, winning_formulation
+from particle_sliders.engine import _validate_module
+from particle_sliders.joint2_game import Joint2Game
 from particle_sliders.lifecycle import Binding
 from particle_sliders.response import ResponseBackend, ResponseCapabilities
 from torch import nn
 
-from .backend import YuE2Backend
+from .backend import YuE2Backend, attention_targets
 from .native_assets import file_sha256
 from .response_binding import YuE2ARResponseAdapter
 from .response_native import NativeOwner, native_initialization_rng
@@ -34,10 +23,13 @@ from .slider import ParticleSlider
 MODEL = "yue2-ftw-4.6b"
 MODEL_ID = "goldhub/YuE2-RS-FTW-4.6B"
 REVISION = "532edc584eb7d3f127980003462b28f07efb4791"
-FORMULATION = "particle-joint2-r16-v1"
+FORMULATION = joint2.PROFILE
 ARCHIVED_FORMULATION = "particle-joint-1600-v1"
-FORMAT = "yue2-ftw-joint-raw-v1"
-DOMAIN = "continuous"
+FORMAT = "yue2-ftw-joint2-shared-net-raw-v1"
+ROUTED_FORMAT = "yue2-ftw-joint-raw-v1"
+PG_SOURCE_PROFILE = joint2.PG_SOURCE_PROFILE
+PG_VERSION = joint2.PG_VERSION
+DOMAIN = joint2_audio.DOMAIN
 REVIEWED_HISTORIES = True
 WEIGHTS = {
     "bytes": 9274907648,
@@ -110,31 +102,24 @@ def fixed_settings():
     }
 
 
-class ResidualCritic(nn.Module):
-    """Pass the stock engine's paired-error input to the shared winning critic."""
+class FieldComparator(nn.Module):
+    """Expose the FTW final hidden vector as equal-width response positions."""
 
-    def __init__(self, formulation, rows):
+    def __init__(self, position_width):
         super().__init__()
-        self.joint = formulation.critic(
-            torch.cat([row.target for row in rows]),
-            neutrals=torch.cat([row.neutral for row in rows]),
-        )
+        self.position_width = position_width
+        self.joint = joint2.JointComparatorCritic(position_width, channel_axis=-1)
 
     def forward(self, residual, condition):
-        return self.joint(residual)
-
-
-class NormalizedResponse(YuE2ARResponseAdapter):
-    def generated(self, prepared):
-        return self.normalize(super().generated(prepared))
+        return self.joint(residual.unflatten(-1, (-1, self.position_width)), condition)
 
 
 def check(options):
-    from particle_sliders.joint2_audio import check_engine
-
     from .backend import require_yue2
 
-    check_engine()
+    joint2_audio.check_engine()
+    if options.get("formulation", FORMULATION) != FORMULATION:
+        raise ValueError("Archived FTW training requires its recorded runtime")
     stamp()
     require_yue2()
     device = torch.device(options.get("device", "cuda:0"))
@@ -149,7 +134,9 @@ def check(options):
 
 
 def build(options):
-    formulation = stamp()
+    if options.get("formulation", FORMULATION) != FORMULATION:
+        raise ValueError("Archived FTW training requires its recorded runtime")
+    joint2_audio.check_engine()
     settings = fixed_settings()
     seed = options.get("seed", 7)
     device = options.get("device", "cuda:0")
@@ -158,43 +145,30 @@ def build(options):
     )
     if backend.identity != MODEL_IDENTITY:
         raise ValueError("Loaded FTW weights differ from the pinned snapshot")
-    owner = NativeOwner(
-        backend.model, slider_factory=lambda model: ParticleSlider(model, formulation)
-    )
+    with native_initialization_rng({"device": device, "base_seed": seed}):
+        slider = joint2_audio.AudioSlider(attention_targets(backend.model))
+        native, close = joint2_audio.attach_response(
+            slider, YuE2ARResponseAdapter, backend, backend.identity
+        )
     try:
         with native_initialization_rng({"device": device, "base_seed": seed}):
-            slider = owner.attach_slider(backend.model)
-            native = NormalizedResponse(
-                backend,
-                slider,
-                model_identity=backend.identity,
-                pg_source_profile=PG_SOURCE_PROFILE,
-                penalty_input_domain=DOMAIN,
-            )
-            owner.adapter = native
             rows = prepare_rows(native, {"rows": options["rows"], "seed": seed})
-            critic = ResidualCritic(formulation, rows).to(device)
-        native.normalize = critic.joint.normalize
-        conditions = audio_conditions(rows)
-        normalized = [
-            replace(
-                row,
-                target=native.normalize(row.target),
-                neutral=native.normalize(row.neutral),
-            )
-            for row in rows
-        ]
-        game = ConditionalParticleGAN(
+            critic = FieldComparator(stamp().spec["critic_position_dim"]).to(device)
+        bank = joint2_audio.PairedBank(rows)
+        if bank.response_shape[-1] % critic.position_width:
+            raise ValueError("FTW hidden width must split into complete critic positions")
+        initialization = joint2.initialize_fresh(
+            slider, critic.joint, seed=seed, cohort_id=MODEL,
+            source_identity=backend.identity, particles=slider.particles,
+        )
+        game = Joint2Game(
             native,
-            normalized,
+            bank,
             critic,
-            conditions=conditions,
             particles=slider.particles,
             response_domain="continuous_vector",
             pg_source_profile=PG_SOURCE_PROFILE,
             penalty_input_domain=DOMAIN,
-            preset="unified_v17",
-            sigma=0.15,
             batch_size=settings["batch_size"],
             seed=seed,
             total_steps=options["steps"],
@@ -204,9 +178,10 @@ def build(options):
                 "prior_lr_mult": settings["prior_lr"] / settings["generator_lr"],
             },
         )
-        return Binding(game, owner.close)
+        game.initialization_receipt = initialization
+        return Binding(game, close)
     except BaseException:
-        owner.close()
+        close()
         raise
 
 
@@ -233,16 +208,19 @@ def write_slider(run, path):
     from safetensors.torch import save_file
 
     game = run.game
-    if game.completed_steps != game.recipe.total_steps:
+    if game.completed_steps < 1 or game.completed_steps != game.recipe.total_steps:
         raise ValueError("Export requires a completed FTW fit")
     slider = game.backend.slider
+    if not isinstance(game, Joint2Game) or not isinstance(slider, joint2_audio.AudioSlider):
+        raise ValueError("FTW joint2 export requires the shared-net training game")
     record = {
         "format": FORMAT,
         "model": MODEL,
         "revision": REVISION,
         "base": game.backend.model_identity,
         "formulation": FORMULATION,
-        "targets": slider.target_names,
+        "geometry": game.signature["formulation"],
+        "targets": slider.targets,
         "completed_steps": game.completed_steps,
         "pg_version": game.signature["pg_version"],
         "pg_sources_sha256": game.signature["pg_sources_sha256"],
@@ -270,10 +248,14 @@ def validate(path, model):
     if (
         model != MODEL
         or record.get("model") != MODEL
-        or record.get("format") != FORMAT
+        or (record.get("format"), record.get("formulation")) not in (
+            (FORMAT, FORMULATION),
+            (ROUTED_FORMAT, FORMULATION),
+            (ROUTED_FORMAT, ARCHIVED_FORMULATION),
+        )
+        or (record.get("format") == FORMAT and record.get("geometry") != joint2.geometry())
         or record.get("revision") != REVISION
         or record.get("base") != MODEL_IDENTITY
-        or record.get("formulation") not in (FORMULATION, ARCHIVED_FORMULATION)
         or record.get("targets") != paths
         or record.get("pg_version") != PG_VERSION
         or type(record.get("completed_steps")) is not int
@@ -297,6 +279,30 @@ def merge(request):
 
 
 @contextmanager
+def load_shared_slider(runtime, path):
+    from safetensors.torch import load_file
+
+    if runtime.identity != MODEL_IDENTITY or validate(path, MODEL)["format"] != FORMAT:
+        raise ValueError("Expected a shared-net FTW RAW for its original base checkpoint")
+    targets = attention_targets(runtime.model)
+    flags = {p: p.requires_grad for module in targets.values() for p in module.parameters()}
+    slider = None
+    try:
+        for parameter in flags:
+            parameter.requires_grad_(False)
+        slider = joint2_audio.AudioSlider(targets)
+        state = load_file(str(path))
+        _validate_module(slider, state)
+        slider.load_state_dict(state, strict=True)
+        yield slider
+    finally:
+        if slider is not None:
+            slider.close()
+        for parameter, flag in flags.items():
+            parameter.requires_grad_(flag)
+
+
+@contextmanager
 def release_rack(runtime, sources):
     from particle_slider_merging.projections import install_routed_union
     from particle_slider_merging.union import open_rack
@@ -308,10 +314,16 @@ def release_rack(runtime, sources):
     with open_rack(sources, model=MODEL) as leaves:
         if not leaves:
             raise ValueError("Select at least one FTW adapter")
-        formulations = {validate(path, MODEL)["formulation"] for path, _ in leaves}
-        if len(formulations) != 1:
-            raise ValueError("FTW adapters in one rack must share a formulation")
-        formulation = stamp_for(formulations.pop())
+        records = [validate(path, MODEL) for path, _ in leaves]
+        cohorts = {(record["format"], record["formulation"]) for record in records}
+        if len(cohorts) != 1:
+            raise ValueError("FTW adapters in one rack must share a format and formulation")
+        format_name, formulation_name = cohorts.pop()
+        if format_name == FORMAT:
+            with joint2_audio.studio_rack(leaves, lambda path: load_shared_slider(runtime, path)) as scaled:
+                yield scaled
+            return
+        formulation = stamp_for(formulation_name)
         owner = NativeOwner(
             model, slider_factory=lambda host: ParticleSlider(host, formulation)
         )

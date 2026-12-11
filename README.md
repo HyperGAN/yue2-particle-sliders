@@ -4,7 +4,9 @@ Fresh Studio audio fits and the installable `yue2-joint2` backend use the `parti
 
 ## YuE2 RS FTW 4.6B
 
-`yue2-ftw-4.6b` uses Goldhub’s BF16 snapshot at `532edc584eb7d3f127980003462b28f07efb4791`. Fresh training uses the current shared stamp from `winning_formulation()`, `particle-joint2-r16-v1`: its antisymmetrized, mean-pooled joint2 critic, rank-16 routed attachments on Q/K/V/O across all 38 score layers, and ParticleGAN 0.17.0 (`unified_v17`). Archived `particle-joint-1600-v1` (soft-min, rank 8) FTW adapters still load with `joint_softmin_formulation()`. Teachers and students share the same sampled semantic history. The rendered sound uses the base sound tower and the standard YuE2 VAE. Native adapters and signed unions require the FTW checkpoint. [Model card](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)
+`yue2-ftw-4.6b` uses Goldhub’s BF16 snapshot at `532edc584eb7d3f127980003462b28f07efb4791`. Fresh training uses ParticleGAN 0.17.0 with `unified_v17`, sigma 0.15 and the mean-pooled joint2 comparator. All 152 rank-16 Q/K/V/O branches share one width-384 mixing network and one 256×4 bank. Fresh checkpoints use `yue2-ftw-joint2-shared-net-raw-v1`. The routed FTW RAW format remains playable, including the early artifacts labeled joint2 with per-projection networks. Continue an older FULL in its recorded runtime.
+
+Teachers and students share the same sampled semantic history. The rendered sound uses the base sound tower and the standard YuE2 VAE. Native adapters and signed unions require the FTW checkpoint. [Model card](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)
 
 The routed `yue2` backend now verifies shared core `0f72a7fdb1364dacead7807a03224cee807d760d` (0.17.0) with ParticleGAN 0.17.0. Its 0.16.0 checkpoints replay in the original 0.4.2 source environment with core `317e0c1c1a234db5d440ab3fad97f50b62e0a04b`. [Installation cohorts](INSTALL-COHORTS.md)
 
