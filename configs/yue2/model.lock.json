@@ -8,12 +8,12 @@
   "weights_license": "CC BY-NC 4.0",
   "core": {
     "package": "particle-sliders-core",
-    "pin": "317e0c1c1a234db5d440ab3fad97f50b62e0a04b",
+    "pin": "0f72a7fdb1364dacead7807a03224cee807d760d",
     "requirement": "Verified installed shared response dependency"
   },
   "hub_recipe_name": "anneal-routed-particle-error-yue2-v1",
   "formulation_note": "winning_formulation() and stamp.require bind the routed adapter geometry. The original exam is analysis/slider2d/yue2_gmix_v2_exam.py.",
-  "training_game": "ConditionalParticleGAN / official ParticleGAN 0.16.0 Unified v17",
+  "training_game": "ConditionalParticleGAN / official ParticleGAN 0.17.0 Unified v17",
   "historical_native_lineage": {
     "core": "3e94b13eb5d6cd1ceee3f018f019a68603f35696",
     "audio": "9262a930cd351459e93ac33cc542fa379c12fe52",
