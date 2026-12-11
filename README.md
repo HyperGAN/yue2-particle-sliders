@@ -6,7 +6,7 @@ Fresh Studio audio fits and the installable `yue2-joint2` backend use the `parti
 
 `yue2-ftw-4.6b` uses Goldhub’s BF16 snapshot at `532edc584eb7d3f127980003462b28f07efb4791`. Fresh training uses the current shared stamp from `winning_formulation()`, `particle-joint2-r16-v1`: its antisymmetrized, mean-pooled joint2 critic, rank-16 routed attachments on Q/K/V/O across all 38 score layers, and ParticleGAN 0.17.0 (`unified_v17`). Archived `particle-joint-1600-v1` (soft-min, rank 8) FTW adapters still load with `joint_softmin_formulation()`. Teachers and students share the same sampled semantic history. The rendered sound uses the base sound tower and the standard YuE2 VAE. Native adapters and signed unions require the FTW checkpoint. [Model card](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)
 
-The archived `yue2` backend and its 0.16.0 checkpoints use the original 0.4.2 source environment with shared core `317e0c1c1a234db5d440ab3fad97f50b62e0a04b`. [Installation cohorts](INSTALL-COHORTS.md)
+The routed `yue2` backend now verifies shared core `0f72a7fdb1364dacead7807a03224cee807d760d` (0.17.0) with ParticleGAN 0.17.0. Its 0.16.0 checkpoints replay in the original 0.4.2 source environment with core `317e0c1c1a234db5d440ab3fad97f50b62e0a04b`. [Installation cohorts](INSTALL-COHORTS.md)
 
 The original HNDL preview and published audio controls use the source revisions in the [reproduction guide](REPRODUCE.md).
 
@@ -65,7 +65,7 @@ For the **YuE2 Particle Slider (ntc-ai)** node, follow the [archived Comfy setup
 | `yue2_sliders/` | AR backend, routed slider hooks, and shared response APIs |
 | `yue2_sliders.joint2` | Current training entry point for the shared CLI |
 | `yue2_sliders.anima_v2` | Archived cycle28 RAW replay; FULLs resume on the revision that wrote them |
-| `yue2_sliders.lifecycle` | Archived training entry point for the 0.16.0 environment |
+| `yue2_sliders.lifecycle` | Routed training entry point; its 0.16.0 checkpoints replay in the 0.4.2 environment |
 | `configs/yue2/` | Run configs, prompts, `model.lock.json`, sample cards |
 | `particle-sliders-core` | Shared engine, routed bridge and audio adapters |
 
