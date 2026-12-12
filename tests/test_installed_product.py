@@ -29,18 +29,33 @@ def test_installed_data_and_entrypoints_use_the_current_cohort():
     assert '@' + CORE_PIN + '#subdirectory=packages/particle-sliders-core' in requirement
     assert verify_runtime()['core_commit'] == CORE_PIN
     registrations = {(ep.group, ep.name): ep for ep in distribution.entry_points}
-    assert set(registrations) == {
-        ('particle_sliders.response_backends', 'yue2'),
-        ('particle_sliders.inference_backends', 'yue2')}
+    assert metadata.version('particlegan') == '0.18.0'
+    assert 'particlegan==0.18.0' in [r.replace(' ', '') for r in distribution.requires]
+    response = 'particle_sliders.response_backends'
+    inference = 'particle_sliders.inference_backends'
+    merge = 'particle_sliders.merge_backends'
+    expected = {
+        (response, 'yue2'): 'lifecycle:BACKEND',
+        (response, 'yue2-joint2'): 'joint2:BACKEND',
+        (response, 'yue2-anima-v2'): 'anima_v2:BACKEND',
+        (response, 'yue2-ftw-4.6b'): 'ftw:BACKEND',
+        (inference, 'yue2'): 'response_native:INFERENCE',
+        (inference, 'yue2-joint2'): 'joint2:INFERENCE',
+        (inference, 'yue2-anima-v2'): 'anima_v2:INFERENCE',
+        (merge, 'yue2'): 'merge:merge',
+        (merge, 'yue2-3b'): 'merge:merge',
+        (merge, 'yue2-ftw-4.6b'): 'ftw:merge',
+        ('console_scripts', 'yue2-merge-sample'): 'merge_sample:main',
+    }
+    assert len(distribution.entry_points) == len(expected)
+    assert {key: ep.value for key, ep in registrations.items()} == {
+        key: 'yue2_sliders.' + target for key, target in expected.items()
+    }
     import importlib.util
     for archived_module in ('hndl_response', 'integration', 'train', 'infer'):
         assert importlib.util.find_spec(f'yue2_sliders.{archived_module}') is None
     assert not (package / 'hndl-runtime.lock.json').exists()
     assert not (package / 'hndl_audio_critic.hndl').exists()
-    for group, module in [('response_backends', 'lifecycle'), ('inference_backends', 'response_native')]:
-        ep = registrations[('particle_sliders.' + group, 'yue2')]
-        assert ep.value.startswith('yue2_sliders.' + module + ':')
-        assert ep.load().name == 'yue2'
 
 
 def test_default_fresh_process_discovers_only_its_installed_backends(tmp_path):
@@ -52,16 +67,20 @@ from importlib import metadata
 assert metadata.version('particle-sliders-core') == '0.18.0'
 class Guard(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if fullname in {'yue2_sliders.hndl_response', 'particle_sliders.fibo_hndl', 'hypergan', 'hndl'}:
-            raise AssertionError('default discovered modern dependency: ' + fullname)
+        # Core 0.18 uses HyperGAN components. The separate HNDL profile stays isolated.
+        if fullname in {'yue2_sliders.hndl_response', 'particle_sliders.fibo_hndl', 'hndl'}:
+            raise AssertionError('default discovered HNDL dependency: ' + fullname)
 sys.meta_path.insert(0, Guard())
 distribution = metadata.distribution('yue2-particle-sliders')
-assert len(distribution.entry_points) == 2
 for entry in distribution.entry_points:
-    assert entry.name == 'yue2' and entry.load().name == 'yue2'
+    target = entry.load()
+    if entry.group in ('particle_sliders.response_backends', 'particle_sliders.inference_backends'):
+        assert target.name == entry.name
+    else:
+        assert callable(target)
 for group in ('particle_sliders.response_backends', 'particle_sliders.inference_backends'):
     assert not list(metadata.entry_points(group=group, name='yue2-hndl'))
-assert 'hndl' not in sys.modules and 'hypergan' not in sys.modules
+assert 'hndl' not in sys.modules
 print('default installed discovery passed without optional HNDL imports')
 '''
     result = subprocess.run([sys.executable, '-I', '-c', code], cwd=tmp_path,
