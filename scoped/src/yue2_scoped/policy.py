@@ -1,4 +1,4 @@
-"""Official ParticleGAN 0.11.1 same-Parameter QR at native a=1 RMS; bank R2Normal std1."""
+"""Official ParticleGAN 0.18.0 same-Parameter QR at native a=1 RMS; bank R2Normal std1."""
 from dataclasses import dataclass
 from importlib import metadata
 import hashlib,math,torch
@@ -6,7 +6,7 @@ from torch import nn
 from particlegan import init as pg_init
 from . import PROFILE
 from .util import canonical,source_record
-INIT_SHA = '3534ff23efa413cdf8b4125b91e0d30671d873b3e2958547d4e744b750454b9b'
+INIT_SHA = '251dd041951c579a82bcaa5f8c83ba1e465e89abb99a939a153f753c314dddfc'
 SCHEMA='YuE2-native-a1-downQR-std1-R2bank-zeroUP-othersKEEP-initialization-v1'
 MARKER='_yue2_scoped_initialization_receipt'
 
@@ -61,7 +61,7 @@ def declarations(slider,critic):
 def initialize(slider,critic,construction,options,sources):
     if(not isinstance(construction,Construction)or construction.mode!='fresh'or not construction.cohort
             or construction.options_sha256!=hashlib.sha256(canonical(options).encode()).hexdigest()):raise ValueError('explicit fresh intent before optimizers required')
-    if metadata.version('particlegan')!='0.11.1'or source_record(pg_init.__file__)['sha256']!=INIT_SHA:raise ValueError('exact public ParticleGAN 0.11.1 initializer required')
+    if metadata.version('particlegan')!='0.18.0'or source_record(pg_init.__file__)['sha256']!=INIT_SHA:raise ValueError('exact public ParticleGAN 0.18.0 initializer required')
     rows=declarations(slider,critic);ids=[id(r['parameter'])for r in rows];before=[tensor_sha(r['parameter'])for r in rows]
     holder=DeclaredOwned(rows);seeds={'p'+str(i):seed_for(options['config']['seed'],r['name'])for i,r in enumerate(rows)}
     pg_init.deterministic_orthogonal_(holder,strict=True,parameter_seeds=seeds)
