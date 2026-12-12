@@ -123,6 +123,11 @@ def test_ftw_shared_game_full_resume_and_rack(tmp_path, monkeypatch):
         condition = joint2.pair_condition(probe.target, probe.neutral)
         assert game.critic(torch.zeros_like(probe.target), condition).item() == 0
         run.train(stop_after=1)
+        candidate = tmp_path / "checkpoint.safetensors"
+        with pytest.raises(ValueError, match="completed"):
+            ftw.write_slider(run, candidate)
+        assert ftw.write_candidate(run, candidate)["completed_steps"] == 1
+        assert ftw.validate(candidate, ftw.MODEL)["format"] == ftw.FORMAT
         run.checkpoint(tmp_path / "full.pt")
         run.train(stop_after=2)
         expected = game.backend.sample(probe)
@@ -152,3 +157,26 @@ def test_ftw_shared_game_full_resume_and_rack(tmp_path, monkeypatch):
         actual = host.hidden(list(probe.row.neutral_ids), checkpointing=False)[:, -1]
         torch.testing.assert_close(actual, expected, atol=0, rtol=0)
     assert all("forward" not in vars(target) for target in projected)
+
+
+    from particle_sliders import calibration
+    served = calibration.stamp(raw, tmp_path / "served.safetensors",
+                               calibration.calibrate(.5, method="music-development-search"))
+    with ftw.release_rack(host, [(served, 1.)]) as scale, scale(2.):
+        actual = host.hidden(list(probe.row.neutral_ids), checkpointing=False)[:, -1]
+        torch.testing.assert_close(actual, expected, atol=0, rtol=0)
+
+
+def test_both_yue_vibes_consume_the_exact_auditioned_history():
+    from yue2_sliders import vibe, ftw_vibe
+
+    selected = [dict(case=dict(neutral="bright folk", lyrics="Blue sky"), neutral=dict(semantic=list(range(24))),
+                     winner=dict(caption="soft folk", positive=dict(semantic=list(range(100, 124)))))]
+    assert vibe.teacher_rows is ftw_vibe.teacher_rows
+    rows = vibe.teacher_rows(selected)
+    assert [r["history_ids"] for r in rows] == [list(range(4)), list(range(24)),
+                                               list(range(100, 104)), list(range(100, 124))]
+    assert all(r["lyrics"] == "Blue sky" and r["positive"] == "soft folk" for r in rows)
+    selected[0]["winner"]["positive"]["semantic"] = []
+    with pytest.raises(ValueError, match="semantic history"):
+        vibe.teacher_rows(selected)

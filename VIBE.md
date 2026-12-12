@@ -1,4 +1,4 @@
-# Train YuE2 from a vibe
+# Train YuE2 3B and YuE2 FTW 4.6B from a vibe
 
 Use the current response package and its Torch 2.13.0+cu126 compatibility
 runtime. Install the product with the native, merge and vibe extras and
@@ -16,7 +16,17 @@ python -m release_tools.build_torch213_native ../yue-upstream --out wheels
 python -m pip install --find-links wheels '.[native,merge,vibe]'
 ```
 
-Save the local runtime options as `yue2.json`. These are the generator and
+Choose the command for the base model. Set `NANOGPT_API_KEY` and install FFmpeg
+on PATH. The writer receives the brief and the judge hears the generated songs.
+
+```sh
+yue2-vibe-train --cache-dir "$CACHE" --vibe "intimate piano trio" --out runs/trio
+yue2-ftw-vibe-train --cache-dir "$CACHE" --vibe "intimate piano trio" --out runs/ftw-trio
+```
+
+Each command pins its own base and VAE. The FTW command uses the 38-layer
+4.6B model and its own optimizer settings. To customize the 3B runtime,
+save the local options as `yue2.json`. These are the generator and
 decoder revisions used for the matched waveform renders.
 
 ```json
@@ -28,8 +38,7 @@ decoder revisions used for the matched waveform renders.
 }
 ```
 
-Set `NANOGPT_API_KEY` and install FFmpeg in the worker environment. Use the
-runtime's GPU admission settings when sharing an accelerator.
+Use the runtime’s GPU admission settings when sharing an accelerator.
 
 ```sh
 particle-music-vibe train --model yue2-3b --options yue2.json \
@@ -46,8 +55,10 @@ history. YuE2 then fits the shared RAW ParticleGAN adapter.
 
 The trainer screens checkpoints and chooses a scalar strength on development
 songs. It reserves the choice before listening on held-out songs. A confirmed
-run writes `outcome.json` and a `leaderboard.md` with matched MP3s.
-[Shared protocol and recovery](https://github.com/HyperGAN/particle-sliders/blob/main/packages/particle-sliders-vibe/README.md#train-and-replay-a-music-vibe)
+run writes `outcome.json`, `leaderboard.md` with matched MP3s and
+`slider.safetensors`. The native replay verifies the confirmed dose at strength 1.
+Each source retains its own dose in a signed merge.
+[Shared protocol and recovery](https://github.com/HyperGAN/particle-sliders/blob/develop/packages/particle-sliders-vibe/README.md#train-and-replay-a-music-vibe)
 
 ```sh
 particle-music-vibe replay --model yue2-3b --options yue2.json \

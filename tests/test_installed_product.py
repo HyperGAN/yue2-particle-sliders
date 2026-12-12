@@ -45,6 +45,8 @@ def test_installed_data_and_entrypoints_use_the_current_cohort():
         (merge, 'yue2'): 'merge:merge',
         (merge, 'yue2-3b'): 'merge:merge',
         (merge, 'yue2-ftw-4.6b'): 'ftw:merge',
+        ('console_scripts', 'yue2-vibe-train'): 'vibe:main',
+        ('console_scripts', 'yue2-ftw-vibe-train'): 'ftw_vibe:main',
         ('console_scripts', 'yue2-merge-sample'): 'merge_sample:main',
     }
     assert len(distribution.entry_points) == len(expected)
