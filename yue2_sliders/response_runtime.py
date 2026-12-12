@@ -97,7 +97,7 @@ def verify_runtime(options=None):
         raise ValueError('core requires exact wheel archive or Git commit provenance')
     # Core delegates the engine dependency to HyperGAN. Check that exact
     # dependency edge and the installed ParticleGAN version and bytes below.
-    host = 'hypergan[components]@git+https://github.com/HyperGAN/HyperGAN.git@47bddd1bc639cdd84f25c035a70e336f0608bfa3'
+    host = 'hypergan[components]@git+https://github.com/HyperGAN/HyperGAN.git@ea6e227fbe63b26b0129390d2589ea6ab1316ee7'
     if host not in {requirement.replace(' ', '') for requirement in distribution.requires or ()}:
         raise ValueError('core metadata must retain its reviewed HyperGAN dependency')
     pg_distribution = metadata.distribution('particlegan')
