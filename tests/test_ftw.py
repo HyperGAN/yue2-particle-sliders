@@ -135,6 +135,19 @@ def test_ftw_shared_game_full_resume_and_rack(tmp_path, monkeypatch):
         torch.testing.assert_close(run.game.backend.sample(probe), expected, atol=0, rtol=0)
         ftw.write_slider(run, raw)
     assert ftw.validate(raw, ftw.MODEL)["format"] == ftw.FORMAT
+    from safetensors import safe_open
+    from safetensors.torch import load_file
+
+    with safe_open(str(raw), framework="pt") as archive:
+        record = json.loads(archive.metadata()["audio_slider"])
+    previous = tmp_path / "previous.safetensors"
+    record["pg_version"] = "0.17.0"
+    save_file(load_file(raw), previous, metadata={"audio_slider": json.dumps(record)})
+    with pytest.raises(ValueError, match="FTW adapter"):
+        ftw.validate(previous, ftw.MODEL)
+    record["geometry"]["preset"] = "unified_v17"
+    save_file(load_file(raw), previous, metadata={"audio_slider": json.dumps(record)})
+    assert ftw.validate(previous, ftw.MODEL)["format"] == ftw.FORMAT
     with ftw.release_rack(host, [(raw, 1.)]) as scale, scale(1.):
         actual = host.hidden(list(probe.row.neutral_ids), checkpointing=False)[:, -1]
         torch.testing.assert_close(actual, expected, atol=0, rtol=0)

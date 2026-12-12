@@ -38,14 +38,14 @@ def config(profile):
 def test_installed_current_backend_and_raw_load_at_zero_updates(config):
     with open_response(config) as run:
         game = run.game
-        assert game.signature["pg_version"] == "0.17.0"
-        assert game.recipe.critic_formulation == "unified_v17"
-        assert game.recipe.optimizer_family == "unified_v17_equil"
+        assert game.signature["pg_version"] == "0.18.0"
+        assert game.recipe.critic_formulation == "unified_v20"
+        assert game.recipe.optimizer_family == "unified_v20_equil"
         ids = list(game.rows[0].row.neutral_ids)
         expected = game.backend._response(ids, scale=1.).detach().clone()
         artifact = run.export_inference()
         assert artifact["origin"]["completed_steps"] == 0
-        assert artifact["origin"]["pg_version"] == "0.17.0"
+        assert artifact["origin"]["pg_version"] == "0.18.0"
 
     with open_inference(artifact, operation="response") as reopened:
         assert torch.equal(expected, reopened.response(ids=ids, strength=1.))
@@ -58,7 +58,7 @@ def test_two_updates_and_native_replay(tmp_path, config, profile):
     weights = tmp_path / "slider.safetensors"
     with host.BACKEND.open(config) as run:
         game = run.game
-        assert game.signature["pg_version"] == "0.17.0"
+        assert game.signature["pg_version"] == "0.18.0"
         assert game.prior.z is game.backend.slider.particles
         assert tuple(game.prior.z.shape) == (256, 4)
         assert isinstance(game.critic, profile.critic)

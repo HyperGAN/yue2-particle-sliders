@@ -253,11 +253,12 @@ def validate(path, model):
             (ROUTED_FORMAT, FORMULATION),
             (ROUTED_FORMAT, ARCHIVED_FORMULATION),
         )
-        or (record.get("format") == FORMAT and record.get("geometry") != joint2.geometry())
+        or record.get("pg_version") not in joint2.PG_RAW_VERSIONS
+        or (record.get("format") == FORMAT
+            and record.get("geometry") != joint2.geometry(pg_version=record["pg_version"]))
         or record.get("revision") != REVISION
         or record.get("base") != MODEL_IDENTITY
         or record.get("targets") != paths
-        or record.get("pg_version") != PG_VERSION
         or type(record.get("completed_steps")) is not int
         or record["completed_steps"] < 1
     ):

@@ -7,7 +7,7 @@ from pathlib import Path
 MODEL_ID = 'm-a-p/YuE2-3B'
 MODEL_REVISION = '14fc6c6f146441b1dd6363fcb2e01e82a6914cb7'
 UPSTREAM_COMMIT = 'ef1936f2ee39fe8de486a0f47a481c95f8d4da87'
-PROFILE = 'release-0.17.0'
+PROFILE = 'release-0.18.0'
 NUMERICAL_PROFILE = 'yue2-bf16-sdpa-math-strict-engine-v2-torch213'
 TORCH_BUILD = '2.13.0+cu126'
 CUDA_BUILD = '12.6'

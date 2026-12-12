@@ -11,13 +11,13 @@ from particle_sliders.response import ResponseCapabilities
 
 from .defaults import CORE_PIN
 
-PG_VERSION = '0.17.0'
-PROFILE = 'release-0.17.0'
+PG_VERSION = '0.18.0'
+PROFILE = 'release-0.18.0'
 DOMAIN = 'auto'
-NATIVE_PROFILE = 'release-0.17.0'
+NATIVE_PROFILE = 'release-0.18.0'
 LOCK = Path(__file__).with_name('lifecycle-runtime.lock.json')
 PROTOCOL = 'yue2-native-final-ar-hidden-response-v2-engine'
-# Core 0.17.0 records any declared source profile as provenance; YuE2 keeps
+# Core 0.18.0 records any declared source profile as provenance; YuE2 keeps
 # admitting only the installed release profile with an explicit domain.
 QUALIFIED_PAIRS = ((PROFILE, 'auto'), (PROFILE, 'continuous'))
 
@@ -81,7 +81,7 @@ def verify_runtime(options=None):
     lock = json.loads(LOCK.read_text())
     core, pg = lock['core'], lock['particlegan']
     if (lock['schema'], core['commit'], core['version'], pg['version']) != (
-            'yue2-response-runtime-v4-engine', CORE_PIN, '0.17.0', PG_VERSION):
+            'yue2-response-runtime-v4-engine', CORE_PIN, '0.18.0', PG_VERSION):
         raise ValueError('response code and canonical source lock disagree')
     distribution = metadata.distribution(core['distribution'])
     direct = json.loads(distribution.read_text('direct_url.json') or '{}')
@@ -95,9 +95,11 @@ def verify_runtime(options=None):
     elif (vcs.get('vcs'), vcs.get('commit_id'), direct.get('url', '').removesuffix('.git'), direct.get('subdirectory')) != (
             'git', CORE_PIN, 'https://github.com/HyperGAN/particle-sliders', 'packages/particle-sliders-core'):
         raise ValueError('core requires exact wheel archive or Git commit provenance')
-    # Core 0.17.0 declares particlegan>=0.17.0; the installed PG is checked exactly below.
-    if 'particlegan>=' + PG_VERSION not in {requirement.replace(' ', '') for requirement in distribution.requires or ()}:
-        raise ValueError('core metadata must retain its PG0.17.0 dependency')
+    # Core delegates the engine dependency to HyperGAN. Check that exact
+    # dependency edge and the installed ParticleGAN version and bytes below.
+    host = 'hypergan[components]@git+https://github.com/HyperGAN/HyperGAN.git@47bddd1bc639cdd84f25c035a70e336f0608bfa3'
+    if host not in {requirement.replace(' ', '') for requirement in distribution.requires or ()}:
+        raise ValueError('core metadata must retain its reviewed HyperGAN dependency')
     pg_distribution = metadata.distribution('particlegan')
     pg_direct = json.loads(pg_distribution.read_text('direct_url.json') or '{}')
     if pg_distribution.version != PG_VERSION or ('archive_info' in pg_direct and
