@@ -2,7 +2,7 @@
 
 Shared-net rank-16 branches on every Q/K/V/O projection with one shared
 width-384 mixing net and the 256x4 bank, the joint2 comparator critic and
-ParticleGAN 0.17.0 ``unified_v17``. Archived cycle28 RAWs load through
+ParticleGAN 0.18.0 ``unified_v20``. Archived cycle28 RAWs load through
 ``yue2_sliders.anima_v2``.
 """
 from particle_sliders import joint2_audio as audio
