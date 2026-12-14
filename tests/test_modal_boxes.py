@@ -48,3 +48,26 @@ def test_box_binds_the_correct_model_and_finished_audio_panel(model):
     total = (measurement["backprop_seconds"] + replay) * measurement["worker_hour_usd"] / 3600
     assert abs(total - evidence["fit_replay_worker_usd"]) < 1e-6
     assert 0 < total <= measurement["app_usd"]
+
+
+def test_t4_panel_measures_only_the_3b_workload():
+    t4 = json.loads((CONFIGS / "modal-t4.json").read_text())
+    assert t4["schema"] == "particle-slider-modal-boxes-v1"
+    assert set(t4["profiles"]) == {"yue2-3b"}
+    row = t4["profiles"]["yue2-3b"]
+    original = json.loads((CONFIGS / "modal-boxes.json").read_text())["profiles"]["yue2-3b"]
+    assert row["workload"] == original["workload"]
+    assert row["box"] == {"gpu": "T4", "cpu": 1, "memory": 2560}
+    m = row["measurement"]
+    locked = dict(model="yue2-3b", box=row["box"], workload=row["workload"])
+    blob = json.dumps(locked, sort_keys=True, separators=(",", ":")).encode()
+    assert hashlib.sha256(blob).hexdigest() == m["profile_sha256"]
+    assert m["adapter_sha256"] != original["measurement"]["adapter_sha256"]
+    replay = sum(m["phases"][arm]["seconds"] for arm in ("control", "attached"))
+    evidence = row["evidence"]
+    assert abs(replay - evidence["replay_s"]) < .001
+    cost = (m["backprop_seconds"] + replay) * m["worker_hour_usd"] / 3600
+    assert abs(cost - evidence["fit_replay_worker_usd"]) < 1e-6
+    assert 0 < cost <= m["app_usd"]
+    assert evidence["screen"] == "audio_inconclusive"
+    assert evidence["pairs"] == evidence["attached_samples"] == evidence["changed"] == 2

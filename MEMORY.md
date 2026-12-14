@@ -80,6 +80,21 @@ A second one-core FTW fit finished on an A10G with different bytes and a
 longer runtime. Its half-core comparison was also slower than the A10
 reference. The trials do not establish deterministic playback across hosts.
 
+The [16 GB T4 result](configs/yue2/modal-t4.json) is an alternative for
+**3B only**. The same panel completed on a T4 with one physical core and
+2560 MiB of host memory. It reached the first update in
+75.11 seconds. The 52.16 second fit interval and
+148.01 seconds of replay cost an estimated
+$0.03377 within the $0.04610 app total. Sampled
+training and attached playback peaks were 7,686 and
+7,526 MiB. An earlier T4 attempt was preempted.
+Its separate charge is excluded from the successful run's price.
+
+The T4 adapter and WAVs differed from the A10 reference. Both held-out WAVs
+changed between zero and active strength. Direction remains inconclusive.
+Use the A10 for faster training and the lower observed app cost. The FTW
+runtime rejects the T4 during admission and has no T4 profile.
+
 The peaks use sampled device memory including CUDA context and reservations.
 The nominal RAM limit is the Modal request and limit. Mapped checkpoint pages
 can take process RSS above this figure. The app charge includes GPU, CPU and
