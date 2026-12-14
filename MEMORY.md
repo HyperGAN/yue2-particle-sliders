@@ -92,3 +92,20 @@ The two 3B pairs changed 88 and 99 semantic tokens out of 100. FTW changed
 83 and 95. Audio models disagreed on the intended genre change. Treat these
 as capacity checks only. Longer songs, different prompts and formulations,
 filtered histories, distillation and full training budgets need separate tests.
+
+## Worker cost through saved slider replay
+
+The 14 December 2026 measurements use the actual app charge for the complete job.
+The fit and replay estimates use the recorded GPU, CPU and RAM cost per hour,
+multiplied by the interval in seconds and divided by 3,600. Both estimates
+are already included in the app charge.
+
+| Profile | GPU, host GiB | App setup + time to first update | Fit USD | Replay USD | App USD |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `yue2-3b` | A10, 6 | 40.787 s | 0.01033 | 0.01888 | 0.04040 |
+| `yue2-ftw-4.6b` | A10, 6 | 44.156 s | 0.01240 | 0.02394 | 0.04937 |
+
+Fit covers the recorded training loop and its internal setup.
+Replay includes matched controls and generation with the saved particle adapter.
+The startup column includes this app’s setup. Any separate weight preparation
+job has its own duration and cost.

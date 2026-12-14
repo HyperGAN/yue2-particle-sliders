@@ -36,3 +36,7 @@ def test_box_binds_the_correct_model_and_finished_audio_panel(model):
     assert all(part["seconds"] > 0 and part["device_peak_mib"] > 0
                for part in measurement["phases"].values())
     assert measurement["app_usd"] > 0
+    assert measurement["backprop_timer"] == "phase"
+    assert measurement["worker_hour_usd"] == 1.0853
+    first = measurement["first_update_seconds"] + measurement["app_setup_seconds"]
+    assert abs(first - measurement["launcher_to_first_seconds"]) < .003
