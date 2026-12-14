@@ -63,6 +63,7 @@ def test_matched_audio_uses_the_bound_model_and_clock_at_zero(
         yield SimpleNamespace(
             binding=SimpleNamespace(response=native.response, network=SimpleNamespace(scaled=scaled))
         )
+        stages.append("unbound")
 
     @contextmanager
     def open_release(runtime, sources):
@@ -70,6 +71,7 @@ def test_matched_audio_uses_the_bound_model_and_clock_at_zero(
         assert sources == [(adapter, 1.0)]
         stages.append("bound")
         yield scaled
+        stages.append("unbound")
 
     class Pipeline:
         def __init__(self):
@@ -109,6 +111,9 @@ def test_matched_audio_uses_the_bound_model_and_clock_at_zero(
 
         def decode(self, value):
             assert active == 0
+            assert self._model is None
+            assert stages[-1] == "unbound"
+            stages.append("decoded")
             return [value]
 
     monkeypatch.setitem(sys.modules, "yue2", SimpleNamespace(YuE2Pipeline=Pipeline))
@@ -167,8 +172,8 @@ def test_matched_audio_uses_the_bound_model_and_clock_at_zero(
         assert output.read_bytes() == expected
     profile = [] if release else ["profile"]
     assert stages == [
-        *profile, "pipeline", "bound", ("semantic", 0.0),
-        *profile, "pipeline", "bound", ("semantic", 0.5),
+        *profile, "pipeline", "bound", ("semantic", 0.0), "unbound", "decoded",
+        *profile, "pipeline", "bound", ("semantic", 0.5), "unbound", "decoded",
     ]
 
     if not release:
@@ -193,3 +198,20 @@ _configure_raw_worker()
 assert numerical_profile({"native_numerical_profile": NUMERICAL_PROFILE})["profile"] == NUMERICAL_PROFILE
 """
     subprocess.run([sys.executable, "-c", code], check=True, env=dict(os.environ, CUDA_VISIBLE_DEVICES=""))
+
+
+def test_release_drops_the_last_ar_reference_before_decoder_load():
+    import weakref
+
+    class Model:
+        pass
+
+    model = Model()
+    model.callback = model
+    prior = weakref.ref(model)
+    pipe = SimpleNamespace(_model=model, _vae=object())
+    original_vae = pipe._vae
+    del model
+    merge_sample.release_for_decode(pipe)
+    assert prior() is None
+    assert pipe._vae is original_vae
