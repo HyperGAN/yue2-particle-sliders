@@ -146,6 +146,12 @@ def test_ftw_shared_game_full_resume_and_rack(tmp_path, monkeypatch):
     with safe_open(str(raw), framework="pt") as archive:
         record = json.loads(archive.metadata()["audio_slider"])
     previous = tmp_path / "previous.safetensors"
+    record["pg_version"] = "0.18.0"
+    save_file(load_file(raw), previous, metadata={"audio_slider": json.dumps(record)})
+    assert ftw.validate(previous, ftw.MODEL)["pg_version"] == "0.18.0"
+    with pytest.raises(ValueError, match="ParticleGAN release"):
+        with ftw.release_rack(host, [(previous, 1.), (raw, 1.)]):
+            pytest.fail("mixed releases reached renderer")
     record["pg_version"] = "0.17.0"
     save_file(load_file(raw), previous, metadata={"audio_slider": json.dumps(record)})
     with pytest.raises(ValueError, match="FTW adapter"):

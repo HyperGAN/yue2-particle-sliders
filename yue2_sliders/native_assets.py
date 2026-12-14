@@ -7,14 +7,14 @@ from pathlib import Path
 MODEL_ID = 'm-a-p/YuE2-3B'
 MODEL_REVISION = '14fc6c6f146441b1dd6363fcb2e01e82a6914cb7'
 UPSTREAM_COMMIT = 'ef1936f2ee39fe8de486a0f47a481c95f8d4da87'
-PROFILE = 'release-0.18.0'
+PROFILE = 'release-0.18.1'
 NUMERICAL_PROFILE = 'yue2-bf16-sdpa-math-strict-engine-v2-torch213'
 TORCH_BUILD = '2.13.0+cu126'
 CUDA_BUILD = '12.6'
 LOCK = Path(__file__).with_name('native-assets.lock.json')
-VERSIONS = {'yue2-infer': '0.1.6+pg016.torch213', 'torch': '2.13.0',
+VERSIONS = {'yue2-infer': '0.1.6+pg0181.torch213', 'torch': '2.13.0',
     'transformers': '4.57.6', 'huggingface-hub': '0.36.2',
-    'safetensors': '0.7.0', 'tiktoken': '0.12.0', 'numpy': '2.2.6',
+    'safetensors': '0.8.0', 'tiktoken': '0.12.0', 'numpy': '2.2.6',
     'soundfile': '0.13.1', 'accelerate': '1.13.0'}
 ARCHITECTURE = dict(hidden_size=2048, num_hidden_layers=28, num_attention_heads=16,
     num_key_value_heads=8, head_dim=128, vocab_size=184704, intermediate_size=6144,

@@ -52,11 +52,14 @@ def main():
         pin = f'version = "{wheel_version.split("+", 1)[0]}"'
         if metadata.count(pin) != 1:
             raise ValueError("Unexpected upstream wheel version")
-        metadata, count = re.subn(
-            r'"torch==[^"]+"', f'"torch=={versions["torch"]}"', metadata
-        )
-        if count != 1:
-            raise ValueError("Expected the upstream Torch requirement")
+        # HyperGAN components require safetensors >=0.8. Only the compatibility
+        # wheel's dependency metadata changes. The source inventory above stays exact.
+        for dependency in ("torch", "safetensors"):
+            metadata, count = re.subn(
+                rf'"{dependency}==[^"]+"', f'"{dependency}=={versions[dependency]}"', metadata
+            )
+            if count != 1:
+                raise ValueError(f"Expected the upstream {dependency} requirement")
         config.write_text(metadata.replace(pin, f'version = "{wheel_version}"'))
         subprocess.run(
             [

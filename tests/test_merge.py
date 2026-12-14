@@ -132,3 +132,18 @@ def test_paired_audio_raws_load_by_their_recorded_format(tmp_path, profile):
         with scale(1):
             assert not torch.equal(target(probe), base)
     assert torch.equal(target(probe), base)
+
+    # 0.18.0 and 0.18.1 share a preset. The engine stamp still separates their unions.
+    previous = tmp_path / "previous.safetensors"
+    record.update(pg_version="0.18.0", formulation=audio.profile.geometry(pg_version="0.18.0"))
+    save_file({k: v.detach().float().contiguous() for k, v in source.state_dict().items()}, previous,
+              metadata={"audio_slider": json.dumps(record)})
+    assert validate(previous, "yue2-3b")["pg_version"] == "0.18.0"
+    runtime = SimpleNamespace(model=model, identity=identity)
+    with release_rack(runtime, [(previous, 1.0)]) as scale, scale(1):
+        assert not torch.equal(target(probe), base)
+    with pytest.raises(ValueError, match="cohorts differ"):
+        merge("yue2-3b", [(previous, 1.), (path, 1.)], tmp_path / "mixed.safetensors", provider=provider)
+    with pytest.raises(ValueError, match="ParticleGAN release"):
+        with release_rack(runtime, [(previous, 1.), (path, 1.)]):
+            pytest.fail("mixed releases reached renderer")

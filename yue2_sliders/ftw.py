@@ -274,7 +274,7 @@ def validate(path, model):
         )
     return {
         key: record[key]
-        for key in ("format", "model", "revision", "base", "formulation", "targets")
+        for key in ("format", "model", "revision", "base", "formulation", "targets", "pg_version")
     }
 
 
@@ -323,10 +323,10 @@ def release_rack(runtime, sources):
         if not leaves:
             raise ValueError("Select at least one FTW adapter")
         records = [validate(path, MODEL) for path, _ in leaves]
-        cohorts = {(record["format"], record["formulation"]) for record in records}
+        cohorts = {(r["format"], r["formulation"], r["pg_version"]) for r in records}
         if len(cohorts) != 1:
-            raise ValueError("FTW adapters in one rack must share a format and formulation")
-        format_name, formulation_name = cohorts.pop()
+            raise ValueError("FTW adapters in one rack must share a format, formulation and ParticleGAN release")
+        format_name, formulation_name, _ = cohorts.pop()
         if format_name == FORMAT:
             from .merge import calibrated
             with joint2_audio.studio_rack(calibrated(leaves), lambda path: load_shared_slider(runtime, path)) as scaled:
