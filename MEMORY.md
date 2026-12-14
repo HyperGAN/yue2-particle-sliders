@@ -55,3 +55,40 @@ Source facts (read as text; no model execution):
 - ParticleGAN 0.11.1 release `d5dec2fe005305082acf382f0939a4bdb51c7131`, `recipes.py:bispf_optimized`, `optim/dualnorm.py`, `optim/direction_blend.py` and `optim/constraint_geometry.py`; shared core `routed_projection.py`, `reference.py:RoutedMLP`, `audio.py:AudioResponseCritic`. These optimizer formulas are shared dependencies, not a new optimizer implementation.
 
 Calculated 2026-11-14. Counts, live runtime qualification and memory requirements are separate facts.
+
+## Short training and pLoRA playback on Modal, 14 December 2026
+
+Use one **A10, one physical CPU core and 6144 MiB host RAM** for the two exact
+[short workloads](configs/yue2/modal-boxes.json) with batched latent generation
+and release before decoding. This was the smallest successful configuration
+tested. A repeat with an 8192 MiB host limit produced identical RAW files and
+four byte-identical WAVs per model. The 3B timing includes a startup improvement
+that uses the native model identity to avoid hashing the AR weights twice.
+
+| Model | Formulation | First update | Peak training / active replay MiB | Full app cost |
+| --- | --- | ---: | ---: | ---: |
+| YuE2 3B | Studio cycle28 | 38.0 s | 7,809 / 7,639 | $0.04040 |
+| YuE2 FTW 4.6B | joint2 | 41.5 s | 9,961 / 9,609 | $0.04937 |
+
+The peaks use sampled device memory including CUDA context and reservations.
+The nominal RAM limit is the Modal request and limit. Mapped checkpoint pages
+can take process RSS above this figure. The app charge includes GPU, CPU and
+RAM through teacher preparation, 24 updates, RAW export, reload, matched
+controls, particle sampling and waveform decode. CPU staging and storage are
+separate. First-update timing starts at submission after checkpoint staging.
+
+Each fit used BF16, batch two, rank 16, two caption rows with two history seeds
+and four history tokens. The maximum total prefix plus history was 47 tokens
+(`size` in the workload). Two held-out prompts used up to 39 input tokens each.
+Each prompt generated 100 semantic tokens at strengths zero and 1.75 with the
+same seed. Native synthesis used 32 steps and the decoder produced four seconds
+of 48 kHz stereo audio. The saved slider was attached for both semantic passes.
+The native sampler sets strength to zero for acoustic synthesis. Generate all
+latents before releasing the AR network and its adapter scopes. Only then
+load the VAE. Without this release the original workers were killed at the
+second decoder handoff even with 10 GiB for 3B and 12 GiB for FTW.
+
+The two 3B pairs changed 88 and 99 semantic tokens out of 100. FTW changed
+83 and 95. Audio models disagreed on the intended genre change. Treat these
+as capacity checks only. Longer songs, different prompts and formulations,
+filtered histories, distillation and full training budgets need separate tests.
