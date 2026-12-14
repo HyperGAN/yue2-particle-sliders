@@ -5,6 +5,7 @@ import math
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
+from zipfile import is_zipfile
 
 import torch
 from safetensors import safe_open
@@ -23,10 +24,10 @@ RELEASE_FORMATS = {
 
 
 def is_raw(path):
+    # A 19,280-byte safetensors header also starts with PK. Confirm the ZIP
+    # container before routing to the torch.save packet reader.
     with Path(path).open("rb") as stream:
-        return (
-            stream.read(2) == b"PK"
-        )  # Modern torch.save ZIP. read_inference validates the packet.
+        return stream.read(2) == b"PK" and is_zipfile(stream)
 
 
 def calibrated(leaves):
