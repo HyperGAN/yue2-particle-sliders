@@ -160,11 +160,15 @@ def test_ftw_shared_game_full_resume_and_rack(tmp_path, monkeypatch):
 
 
     from particle_sliders import calibration
-    served = calibration.stamp(raw, tmp_path / "served.safetensors",
-                               calibration.calibrate(.5, method="music-development-search"))
-    with ftw.release_rack(host, [(served, 1.)]) as scale, scale(2.):
-        actual = host.hidden(list(probe.row.neutral_ids), checkpointing=False)[:, -1]
-        torch.testing.assert_close(actual, expected, atol=0, rtol=0)
+    for fields in (
+        calibration.calibrate(.5, method="music-development-search"),
+        calibration.calibrate(.5, method="music-development-only", gain=.3, intact=True,
+                              sweep=[[.25, .1], [.5, .3], [.75, .2], [1., None]]),
+    ):
+        served = calibration.stamp(raw, tmp_path / (fields["alpha_detail"]["method"] + ".safetensors"), fields)
+        with ftw.release_rack(host, [(served, 1.)]) as scale, scale(2.):
+            actual = host.hidden(list(probe.row.neutral_ids), checkpointing=False)[:, -1]
+            torch.testing.assert_close(actual, expected, atol=0, rtol=0)
 
 
 def test_both_yue_vibes_consume_the_exact_auditioned_history():

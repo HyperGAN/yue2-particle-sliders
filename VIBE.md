@@ -53,10 +53,13 @@ histories at four and 24 semantic tokens. The histories come from the exact
 two judged clips. Both captions are evaluated on each distinct retained
 history. YuE2 then fits the shared RAW ParticleGAN adapter.
 
-The trainer screens checkpoints and chooses a scalar strength on development
-songs. It reserves the choice before listening on held-out songs. A confirmed
-run writes `outcome.json`, `leaderboard.md` with matched MP3s and
-`slider.safetensors`. The native replay verifies the confirmed dose at strength 1.
+The trainer compares strengths 0.25, 0.5, 0.75 and 1 against Off on the same
+development songs at the final checkpoint. The largest mean gain among intact
+settings wins. Ties go to the lower strength. Playback at 1× applies that choice.
+
+The trainer saves fresh Off and On MP3s without sending them to the judge.
+It verifies that `slider.safetensors` reproduces the first On sample at 1×.
+`outcome.json` records the selection and `leaderboard.md` links the samples.
 Each source retains its own dose in a signed merge.
 [Shared protocol and recovery](https://github.com/HyperGAN/particle-sliders/blob/develop/packages/particle-sliders-vibe/README.md#train-and-replay-a-music-vibe)
 
