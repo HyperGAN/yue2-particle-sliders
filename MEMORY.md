@@ -58,17 +58,42 @@ Calculated 2026-11-14. Counts, live runtime qualification and memory requirement
 
 ## Short training and pLoRA playback on Modal, 14 December 2026
 
-Use one **A10, one physical CPU core and 6144 MiB host RAM** for the two exact
+Use one **A10 with a 2560 MiB host request and limit** for the two exact
 [short workloads](configs/yue2/modal-boxes.json) with batched latent generation
-and release before decoding. This was the smallest successful configuration
-tested. A repeat with an 8192 MiB host limit produced identical RAW files and
-four byte-identical WAVs per model. The 3B timing includes a startup improvement
-that uses the native model identity to avoid hashing the AR weights twice.
+and release before decoding. The 2048 MiB attempts timed out on both models.
+The 3B worker uses native model identity to avoid hashing the AR weights twice.
 
-| Model | Formulation | First update | Peak training / active replay MiB | Full app cost |
-| --- | --- | ---: | ---: | ---: |
-| YuE2 3B | Studio cycle28 | 38.0 s | 7,809 / 7,639 | $0.04040 |
-| YuE2 FTW 4.6B | joint2 | 41.5 s | 9,961 / 9,609 | $0.04937 |
+| Model | Physical cores requested | First update | Peak training / active replay MiB | Full app cost |
+| --- | ---: | ---: | ---: | ---: |
+| YuE2 3B, Studio cycle28 | 0.5 | 38.71 s | 7,809 / 7,639 | $0.04289 |
+| YuE2 FTW 4.6B, joint2 | 1 | 58.69 s | 9,961 / 9,609 | $0.05320 |
+
+The two runs above reproduced the adapter and all four WAV files from
+the corresponding 6144 MiB worker byte for byte. At 6144 MiB, 3B reached
+the first update in 38.0 seconds for $0.04040 total and FTW in 41.5 seconds
+for $0.04937. Choose the larger limit where those tradeoffs make sense.
+
+A second half-core 3B run also reproduced all five files. Modal charged
+$0.00185 for CPU on the reported 3B run, close to one core for that time.
+Treat half a core as the request. Use the metered total when budgeting.
+A second one-core FTW fit finished on an A10G with different bytes and a
+longer runtime. Its half-core comparison was also slower than the A10
+reference. The trials do not establish deterministic playback across hosts.
+
+The [16 GB T4 result](configs/yue2/modal-t4.json) is an alternative for
+**3B only**. The same panel completed on a T4 with one physical core and
+2560 MiB of host memory. It reached the first update in
+75.11 seconds. The 52.16 second fit interval and
+148.01 seconds of replay cost an estimated
+$0.03377 within the $0.04610 app total. Sampled
+training and attached playback peaks were 7,686 and
+7,526 MiB. An earlier T4 attempt was preempted.
+Its separate charge is excluded from the successful run's price.
+
+The T4 adapter and WAVs differed from the A10 reference. Both held-out WAVs
+changed between zero and active strength. Direction remains inconclusive.
+Use the A10 for faster training and the lower observed app cost. The FTW
+runtime rejects the T4 during admission and has no T4 profile.
 
 The peaks use sampled device memory including CUDA context and reservations.
 The nominal RAM limit is the Modal request and limit. Mapped checkpoint pages
@@ -90,7 +115,10 @@ second decoder handoff even with 10 GiB for 3B and 12 GiB for FTW.
 
 The two 3B pairs changed 88 and 99 semantic tokens out of 100. FTW changed
 83 and 95. Audio models disagreed on the intended genre change. Treat these
-as capacity checks only. Longer songs, different prompts and formulations,
+as capacity checks only. Two exploratory panels per model used six more
+pairs apiece. All changed, but the calibrated audio tests did not consistently
+agree on the direction. FTW also produced full-scale samples in both arms.
+Longer songs, different prompts and formulations,
 filtered histories, distillation and full training budgets need separate tests.
 
 ## Worker cost through saved slider replay
@@ -102,10 +130,44 @@ are already included in the app charge.
 
 | Profile | GPU, host GiB | App setup + time to first update | Fit USD | Replay USD | App USD |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `yue2-3b` | A10, 6 | 40.787 s | 0.01033 | 0.01888 | 0.04040 |
-| `yue2-ftw-4.6b` | A10, 6 | 44.156 s | 0.01240 | 0.02394 | 0.04937 |
+| `yue2-3b` | A10, 2.5 | 40.381 s | 0.01037 | 0.02017 | 0.04289 |
+| `yue2-ftw-4.6b` | A10, 2.5 | 61.712 s | 0.01343 | 0.02683 | 0.05320 |
 
 Fit covers the recorded training loop and its internal setup.
 Replay includes matched controls and generation with the saved particle adapter.
 The startup column includes this app’s setup. Any separate weight preparation
 job has its own duration and cost.
+
+## Measured Sliders provider jobs
+
+The [provider catalog](docs/modal-provider.json) covers the following fixed
+GPU jobs measured on December 14, 2026. Each job trained a particle, saved
+it, reloaded it and sampled against matched controls. Check the exact
+`workload` and checkpoint before using these observations for planning.
+Fresh training defaults can differ from the measured formulation.
+
+| App model | Trial | GPU / cores / host MiB | Train MiB | Sample MiB | Attached MiB | Job max MiB | First s | App USD | Screen |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `yue2-3b` | `yue-a10-12` | A10 / 0.5 / 2560 | 7,809 | 7,639 | 7,639 | 7,809 | 38.71 | 0.04289 | `audio_inconclusive` |
+| `yue2-3b` | `yue03` | A10 / 1 / 6144 | 7,809 | 7,639 | 7,639 | 7,809 | 37.96 | 0.04040 | `audio_inconclusive` |
+| `yue2-ftw-4.6b` | `ftw-a10-07` | A10 / 1 / 2560 | 9,961 | 9,609 | 9,609 | 9,961 | 58.69 | 0.05320 | `audio_inconclusive` |
+| `yue2-ftw-4.6b` | `ftw03` | A10 / 1 / 6144 | 9,961 | 9,609 | 9,609 | 9,961 | 41.50 | 0.04937 | `audio_inconclusive` |
+
+* `yue2-3b` used `anima-2b-v2`, `bf16`, 24 updates and 2 matched pairs.
+* `yue2-ftw-4.6b` used `particle-joint2-r16-v1`, `bf16`, 24 updates and 2 matched pairs.
+
+For each model the first row is the reference. The second is a lower-cost
+alternative observed on a separate worker with matching playback settings.
+
+`yue2-ftw-4.6b` remains local-only in Studio.
+
+Generation completed, but the intended audio direction remains unverified.
+
+**Train** covers teacher preparation and fit. **Sample** covers both arms and
+**Attached** isolates active generation where available. The job maximum
+includes setup, export and reload. Readings can miss spikes. **First** runs
+from submission through update one. App USD includes training and all replay
+before credits. These observations leave general memory budgets unchanged.
+
+See the [field guide](https://github.com/HyperGAN/particle-slider-runner/blob/develop/docs/provider-metrics.md)
+for startup clocks, wall time, itemized charges, evidence and measurement limits.
