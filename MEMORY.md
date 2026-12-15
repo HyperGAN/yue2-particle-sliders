@@ -137,3 +137,37 @@ Fit covers the recorded training loop and its internal setup.
 Replay includes matched controls and generation with the saved particle adapter.
 The startup column includes this app’s setup. Any separate weight preparation
 job has its own duration and cost.
+
+## Measured Sliders provider jobs
+
+The [provider catalog](docs/modal-provider.json) covers the following fixed
+GPU jobs measured on December 14, 2026. Each job trained a particle, saved
+it, reloaded it and sampled against matched controls. Check the exact
+`workload` and checkpoint before using these observations for planning.
+Fresh training defaults can differ from the measured formulation.
+
+| App model | Trial | GPU / cores / host MiB | Train MiB | Sample MiB | Attached MiB | Job max MiB | First s | App USD | Screen |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `yue2-3b` | `yue-a10-12` | A10 / 0.5 / 2560 | 7,809 | 7,639 | 7,639 | 7,809 | 38.71 | 0.04289 | `audio_inconclusive` |
+| `yue2-3b` | `yue03` | A10 / 1 / 6144 | 7,809 | 7,639 | 7,639 | 7,809 | 37.96 | 0.04040 | `audio_inconclusive` |
+| `yue2-ftw-4.6b` | `ftw-a10-07` | A10 / 1 / 2560 | 9,961 | 9,609 | 9,609 | 9,961 | 58.69 | 0.05320 | `audio_inconclusive` |
+| `yue2-ftw-4.6b` | `ftw03` | A10 / 1 / 6144 | 9,961 | 9,609 | 9,609 | 9,961 | 41.50 | 0.04937 | `audio_inconclusive` |
+
+* `yue2-3b` used `anima-2b-v2`, `bf16`, 24 updates and 2 matched pairs.
+* `yue2-ftw-4.6b` used `particle-joint2-r16-v1`, `bf16`, 24 updates and 2 matched pairs.
+
+For each model the first row is the reference. The second is a lower-cost
+alternative observed on a separate worker with matching playback settings.
+
+`yue2-ftw-4.6b` remains local-only in Studio.
+
+Generation completed, but the intended audio direction remains unverified.
+
+**Train** covers teacher preparation and fit. **Sample** covers both arms and
+**Attached** isolates active generation where available. The job maximum
+includes setup, export and reload. Readings can miss spikes. **First** runs
+from submission through update one. App USD includes training and all replay
+before credits. These observations leave general memory budgets unchanged.
+
+See the [field guide](https://github.com/HyperGAN/particle-slider-runner/blob/develop/docs/provider-metrics.md)
+for startup clocks, wall time, itemized charges, evidence and measurement limits.
