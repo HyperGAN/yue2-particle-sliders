@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import pytest
 
@@ -13,12 +14,36 @@ from yue2_sliders import ftw, merge_sample
 from yue2_sliders.native_assets import MODEL_REVISION
 
 
+def test_paired_safetensors_with_zip_prefix_keeps_its_own_alpha(tmp_path):
+    import torch
+    from particle_sliders.calibration import calibrate
+    from safetensors.torch import save_file
+
+    from yue2_sliders.merge import calibrated, is_cycle28, is_raw
+
+    left, right = tmp_path / "a.safetensors", tmp_path / "b.safetensors"
+    for path, alpha in ((left, 2.5), (right, 0.5)):
+        record = calibrate(alpha, method="test")
+        save_file({"v": torch.ones(1)}, str(path), metadata={"audio_slider": json.dumps(record)})
+
+    # Pad only the JSON header to a legal length whose first two bytes spell PK.
+    data = left.read_bytes()
+    offset = 8 + int.from_bytes(data[:8], "little")
+    header = data[8:offset].ljust(19280, b" ")
+    left.write_bytes(len(header).to_bytes(8, "little") + header + data[offset:])
+    assert left.read_bytes()[:2] == b"PK"
+    assert not is_raw(left)
+    assert is_cycle28(left)
+    assert calibrated([(left, 0.5), (right, -0.5)]) == [(left, 1.25), (right, -0.25)]
+
+
 @pytest.mark.parametrize("adapter_kind", ["raw", "raw-union", "release", "ftw"])
 def test_matched_audio_uses_the_bound_model_and_clock_at_zero(
     tmp_path, monkeypatch, capsys, adapter_kind
 ):
     raw = tmp_path / "raw.pt"
-    raw.write_bytes(b"PK")
+    with ZipFile(raw, "w") as archive:
+        archive.writestr("payload", b"checkpoint")
     union = adapter_kind == "raw-union"
     is_ftw = adapter_kind == "ftw"
     release = adapter_kind in ("release", "ftw")

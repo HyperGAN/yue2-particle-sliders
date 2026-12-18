@@ -132,3 +132,48 @@ def test_paired_audio_raws_load_by_their_recorded_format(tmp_path, profile):
         with scale(1):
             assert not torch.equal(target(probe), base)
     assert torch.equal(target(probe), base)
+
+
+@torch.no_grad()
+def test_joint2_merge_preserves_each_searched_alpha_once(tmp_path):
+    from particle_sliders import joint2_audio as audio
+    from particle_sliders.calibration import calibrate
+
+    # Measure the two raw edits before attaching any calibration or merging.
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(42)
+        model = TinyYuE2().eval().requires_grad_(False)
+        host = SimpleNamespace(model=model, identity={"dummy": True, "seed": 5})
+        targets = attention_targets(model)
+        target = list(targets.values())[-1]
+        inputs = torch.randn(3, 32)
+        base = target(inputs)
+        sources, edits = [], []
+        for index, alpha in enumerate((2.5, 0.5)):
+            slider = audio.AudioSlider(targets)
+            try:
+                for layer in slider.adapters.values():
+                    layer.up.weight.normal_(std=0.05)
+                with slider.scaled(1.0):
+                    edits.append(target(inputs) - base)
+            finally:
+                slider.close()
+            record = dict(
+                format=audio.FORMAT, model="yue2-3b", formulation=audio.profile.geometry(),
+                base=host.identity, targets=slider.targets, completed_steps=1,
+                pg_version=audio.profile.PG_VERSION, **calibrate(alpha, method="test"),
+            )
+            path = tmp_path / f"paired-{index}.safetensors"
+            save_file(slider.state_dict(), str(path), metadata={"audio_slider": json.dumps(record)})
+            sources.append((path, 1.0))
+
+    assert all(torch.count_nonzero(edit) for edit in edits)
+    assert not torch.allclose(*edits)
+    output = tmp_path / "combined.safetensors"
+    merge("yue2-3b", sources, output, provider=provider)
+    with release_rack(host, [(output, 1.0)]) as scaled:
+        for strength in (0.0, 0.5, 1.0, -1.0):
+            with scaled(strength):
+                expected = base + strength * (2.5 * edits[0] + 0.5 * edits[1])
+                torch.testing.assert_close(target(inputs), expected, rtol=1e-5, atol=5e-7)
+    assert torch.equal(target(inputs), base)
