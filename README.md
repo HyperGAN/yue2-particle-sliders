@@ -8,7 +8,7 @@ Fresh Studio audio fits and the installable `yue2-joint2` backend use the `parti
 
 Teachers and students share the same sampled semantic history. The rendered sound uses the base sound tower and the standard YuE2 VAE. Native adapters and signed unions require the FTW checkpoint. [Model card](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)
 
-The routed `yue2` backend now verifies shared core `d19d573645001a4bdffebe933d79911319965d21` (0.17.0) with ParticleGAN 0.17.0. Its 0.16.0 checkpoints replay in the original 0.4.2 source environment with core `317e0c1c1a234db5d440ab3fad97f50b62e0a04b`. [Installation cohorts](INSTALL-COHORTS.md)
+The routed `yue2` backend now verifies shared core `105b6804fede1de032405f68797e7abe87a173d8` (0.17.0) with ParticleGAN 0.17.0. Its 0.16.0 checkpoints replay in the original 0.4.2 source environment with core `317e0c1c1a234db5d440ab3fad97f50b62e0a04b`. [Installation cohorts](INSTALL-COHORTS.md)
 
 The original HNDL preview and published audio controls use the source revisions in the [reproduction guide](REPRODUCE.md).
 
@@ -55,6 +55,17 @@ Sixteen voice and genre controls have train and eval sheets in `configs/yue2/cat
 Original particle weights and ordinary distilled LoRAs are different files. The
 links above are the original particles. Distillation notes stay on the
 [Hub distillation guide](https://huggingface.co/ntc-ai/yue2-concept-sliders/blob/main/DISTILLATION.md).
+
+## Shared sampler
+
+`yue2_sliders.sampler` registers `yue2-3b` and `yue2-ftw-4.6b` with the shared
+core sampler (`particle_sliders.samplers` entry points). The core runner, hub,
+HTTP service and agent catalog then sample and merge YuE2 sliders the same way
+sliders.ntcai.xyz does. One slider renders at `strength × alpha`. Two or more
+sliders render as one exact union of those doses at strength 1.0. Each render
+runs `yue2-merge-sample` in a fresh process; set native options with
+`YUE2_SAMPLER_OPTIONS` (JSON). In ComfyUI, use the shared `Particle Slider
+Sample` node.
 
 ## Comfy
 
