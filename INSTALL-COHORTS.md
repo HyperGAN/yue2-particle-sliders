@@ -1,8 +1,8 @@
 # Installation cohorts
 
 Install this checkout in a fresh Python 3.11 or later environment. The current
-`yue2-joint2` backend trains `particle-joint2-r16-v1` on core 0.18.1
-(`9e3a8986`) and ParticleGAN 0.18.1 with the `unified_v20` recipe. The same
+`yue2-joint2` backend trains `particle-joint2-r16-v1` on core 0.19.1
+(`a1ab4166`) and ParticleGAN 0.19.1 with the `unified_v21` recipe. The same
 install replays archived cycle28 RAWs through `yue2-anima-v2`.
 
 ```sh
@@ -11,7 +11,7 @@ python -m pip install '.[test]'
 
 Native AR responses use the explicit continuous penalty domain. Read [the current lifecycle guide](LIFECYCLE.md).
 
-The routed `yue2` lifecycle verifies the same core and ParticleGAN 0.18.1. The archived YuE2 0.4.2
+The routed `yue2` lifecycle verifies the same core and ParticleGAN 0.19.1. The archived YuE2 0.4.2
 lifecycle used ParticleGAN 0.16.0 and core 0.16.0 at
 `317e0c1c1a234db5d440ab3fad97f50b62e0a04b`. Use the recorded product revision
 and dependencies for its source-bound FULL and RAW packets. The [archive guide](REPRODUCE.md)

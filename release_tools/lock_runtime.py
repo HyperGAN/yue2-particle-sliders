@@ -5,26 +5,27 @@ import hashlib
 import json
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE_COMMIT = '9e3a89867cf98109c0cc8e8ef7800449697bfdd9'
+CORE_COMMIT = 'a1ab4166d6078fa08e5438cf2d18b1392e951bff'
 
 
 def lock_runtime(destination):
     installed = distribution('particle-sliders-core')
     origin = json.loads(installed.read_text('direct_url.json') or '{}')
-    if (installed.version != '0.18.1'
+    if (installed.version != '0.19.1'
             or origin.get('vcs_info', {}).get('commit_id') != CORE_COMMIT
             or origin.get('url') != 'https://github.com/HyperGAN/particle-sliders.git'
             or origin.get('subdirectory') != 'packages/particle-sliders-core'):
         raise ValueError('install the exact reviewed Particle Sliders core source')
     release = json.loads(installed.locate_file('particle_sliders/engine_release.json').read_text())
-    if release['version'] != '0.18.1':
-        raise ValueError('core must use the published ParticleGAN 0.18.1 release')
+    if release['version'] != '0.19.1':
+        raise ValueError('core must use the published ParticleGAN 0.19.1 release')
     files = (str(path) for path in installed.files or ())
     sources = {name: hashlib.sha256(installed.locate_file(name).read_bytes()).hexdigest()
                for name in files
                if name.startswith(('particle_sliders/', 'concept_slider_core/'))
                and '__pycache__' not in Path(name).parts and not name.endswith('.pyc')}
     value = json.loads(destination.read_text())
+    value['core'].update(commit=CORE_COMMIT, version=installed.version, wheel_sha256=None)
     value['source_sha256'] = sources
     value['particlegan'] = dict(
         version=release['version'], release_commit=release['source_commit'],
