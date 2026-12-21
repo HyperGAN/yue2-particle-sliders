@@ -5,7 +5,7 @@ import hashlib
 import json
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE_COMMIT = 'a1ab4166d6078fa08e5438cf2d18b1392e951bff'
+CORE_COMMIT = '62a5a721abc6777cdfdaeeeb653cc2c13b951c6f'
 
 
 def lock_runtime(destination):

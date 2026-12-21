@@ -1,6 +1,6 @@
 {
   "core": {
-    "commit": "a1ab4166d6078fa08e5438cf2d18b1392e951bff",
+    "commit": "62a5a721abc6777cdfdaeeeb653cc2c13b951c6f",
     "distribution": "particle-sliders-core",
     "repository": "https://github.com/HyperGAN/particle-sliders",
     "version": "0.19.1",
@@ -74,7 +74,7 @@
     "particle_sliders/joint2.py": "8350d01a9fb3335a728811fcc213da18bf8caa7220d15c3138d6df62bc5c8916",
     "particle_sliders/joint2_attachment.py": "91829731ed606ed7f25c80c9ef216cc57a81b5a29d80a2cd46704e0e3adff409",
     "particle_sliders/joint2_audio.py": "7c7ad8890ee9a34bdab5ea78e280369a819b66d9e124a38ffa1780e419397f65",
-    "particle_sliders/joint2_game.py": "4e8ab4f1b569253eb4a779a3495001489c076f6182f2e0672c4fcb743734ed93",
+    "particle_sliders/joint2_game.py": "a3ea560642201ce098c4b124e6e6001a56c3fbd3c5dfd4aae06c20c7992e49c0",
     "particle_sliders/legacy_compat.py": "82d036b7ec0aa9e3da7efd7b932fd756ef07a7cad799434180ec9ae4f9280435",
     "particle_sliders/legacy_stamp.json": "3532272646d7ab6d7d304f289e5866225f066aac6a3f9a0691a53807a0cf0605",
     "particle_sliders/lifecycle.py": "c1b77a96733e57b40ab9be085bcd043520193b848034075361a95339f5d00fbd",
