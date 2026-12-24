@@ -29,8 +29,8 @@ def test_installed_data_and_entrypoints_use_the_current_cohort():
     assert '@' + CORE_PIN + '#subdirectory=packages/particle-sliders-core' in requirement
     assert verify_runtime()['core_commit'] == CORE_PIN
     registrations = {(ep.group, ep.name): ep for ep in distribution.entry_points}
-    assert metadata.version('particlegan') == '0.19.1'
-    assert 'particlegan==0.19.1' in [r.replace(' ', '') for r in distribution.requires]
+    assert metadata.version('particlegan') == '0.20.0'
+    assert 'particlegan==0.20.0' in [r.replace(' ', '') for r in distribution.requires]
     response = 'particle_sliders.response_backends'
     inference = 'particle_sliders.inference_backends'
     merge = 'particle_sliders.merge_backends'
@@ -66,7 +66,7 @@ def test_default_fresh_process_discovers_only_its_installed_backends(tmp_path):
     code = '''
 import importlib.abc, sys
 from importlib import metadata
-assert metadata.version('particle-sliders-core') == '0.19.1'
+assert metadata.version('particle-sliders-core') == '0.20.0'
 class Guard(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
         # The core uses HyperGAN components. The separate HNDL profile stays isolated.

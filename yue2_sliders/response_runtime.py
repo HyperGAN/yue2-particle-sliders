@@ -11,13 +11,13 @@ from particle_sliders.response import ResponseCapabilities
 
 from .defaults import CORE_PIN
 
-PG_VERSION = '0.19.1'
-PROFILE = 'release-0.19.1'
+PG_VERSION = '0.20.0'
+PROFILE = 'release-0.20.0'
 DOMAIN = 'auto'
-NATIVE_PROFILE = 'release-0.19.1'
+NATIVE_PROFILE = 'release-0.20.0'
 LOCK = Path(__file__).with_name('lifecycle-runtime.lock.json')
 PROTOCOL = 'yue2-native-final-ar-hidden-response-v2-engine'
-# Core 0.19.1 records any declared source profile as provenance; YuE2 keeps
+# Core 0.20.0 records any declared source profile as provenance; YuE2 keeps
 # admitting only the installed release profile with an explicit domain.
 QUALIFIED_PAIRS = ((PROFILE, 'auto'), (PROFILE, 'continuous'))
 
@@ -81,7 +81,7 @@ def verify_runtime(options=None):
     lock = json.loads(LOCK.read_text())
     core, pg = lock['core'], lock['particlegan']
     if (lock['schema'], core['commit'], core['version'], pg['version']) != (
-            'yue2-response-runtime-v4-engine', CORE_PIN, '0.19.1', PG_VERSION):
+            'yue2-response-runtime-v4-engine', CORE_PIN, '0.20.0', PG_VERSION):
         raise ValueError('response code and canonical source lock disagree')
     distribution = metadata.distribution(core['distribution'])
     direct = json.loads(distribution.read_text('direct_url.json') or '{}')
@@ -97,7 +97,7 @@ def verify_runtime(options=None):
         raise ValueError('core requires exact wheel archive or Git commit provenance')
     # Core delegates the engine dependency to HyperGAN. Check that exact
     # dependency edge and the installed ParticleGAN version and bytes below.
-    host = 'hypergan[components]@git+https://github.com/HyperGAN/HyperGAN.git@7eb783bbb8ee7c4ef83732328edc923f4fac8015'
+    host = 'hypergan[components]@git+https://github.com/HyperGAN/HyperGAN.git@9d2139a5688cff956dd96f42f010b0c7bace553b'
     if host not in {requirement.replace(' ', '') for requirement in distribution.requires or ()}:
         raise ValueError('core metadata must retain its reviewed HyperGAN dependency')
     pg_distribution = metadata.distribution('particlegan')
