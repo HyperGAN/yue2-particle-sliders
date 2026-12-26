@@ -8,7 +8,7 @@
   "weights_license": "CC BY-NC 4.0",
   "core": {
     "package": "particle-sliders-core",
-    "pin": "f5fbe3403a881c7be3838f42864c2d2918af8b8c",
+    "pin": "2ce2b835e326b48d1316dfcc4a9b628a7d84e82c",
     "requirement": "Verified installed shared response dependency"
   },
   "hub_recipe_name": "anneal-routed-particle-error-yue2-v1",

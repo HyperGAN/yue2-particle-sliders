@@ -10,7 +10,7 @@ Fresh Studio audio fits and the installable `yue2-joint2` backend use the `parti
 
 Teachers and students share the same sampled semantic history. The rendered sound uses the base sound tower and the standard YuE2 VAE. Native adapters and signed unions require the FTW checkpoint. [Model card](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)
 
-The routed `yue2` backend now verifies shared core `f5fbe3403a881c7be3838f42864c2d2918af8b8c` (0.20.0) with ParticleGAN 0.20.0. Its 0.16.0 checkpoints replay in the original 0.4.2 source environment with core `317e0c1c1a234db5d440ab3fad97f50b62e0a04b`. [Installation cohorts](INSTALL-COHORTS.md)
+The routed `yue2` backend now verifies shared core `2ce2b835e326b48d1316dfcc4a9b628a7d84e82c` (0.20.0) with ParticleGAN 0.20.0. Its 0.16.0 checkpoints replay in the original 0.4.2 source environment with core `317e0c1c1a234db5d440ab3fad97f50b62e0a04b`. [Installation cohorts](INSTALL-COHORTS.md)
 
 The original HNDL preview and published audio controls use the source revisions in the [reproduction guide](REPRODUCE.md).
 
