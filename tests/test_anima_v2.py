@@ -89,3 +89,26 @@ def test_two_updates_and_native_replay(tmp_path, config, profile):
         with native.network.scaled(0.), audio.load_slider(weights, host.attention_targets(native.model),
                 host.MODEL, native.model_identity) as slider, slider.scaled(1.):
             assert torch.equal(edited, native._hidden(row.neutral_ids).float())
+
+
+def test_vibe_delivers_only_the_final_joint2_candidate(tmp_path):
+    pytest.importorskip("particle_sliders_vibe")
+    from functools import partial
+    from particle_sliders.export_v2 import EXPORT_V2, verify_receipt
+    from particle_sliders_vibe import read_json, write_json
+    from particle_sliders_vibe.music_native import train_raw, write_candidate
+
+    rows = [dict(neutral="plain", positive="bright", lyrics=part) for part in ("verse", "chorus")]
+    write_json(tmp_path / "fit-inputs.json", {"rows": rows})
+    checkpoints = train_raw(
+        tmp_path, joint2.BACKEND.name, dict(dummy=True, formulation=PROFILES["joint2"].formulation),
+        rows, 2, 17, lambda *_: None, open_fit=joint2.BACKEND.open,
+        export=partial(write_candidate, model=joint2.MODEL),
+    )
+    first, final = [tmp_path / entry["path"] for entry in checkpoints]
+    assert "export_v2" not in read_json(first.with_name("receipt.json"))
+    proof = verify_receipt(final)
+    assert proof["policy"] == EXPORT_V2 and proof["sha256"] == checkpoints[-1]["sha256"]
+    assert proof == read_json(final.with_name("receipt.json"))["export_v2"]
+    assert proof["report"]["num_groups"] == 2
+    assert joint2_audio.read_record(final)["completed_steps"] == 2

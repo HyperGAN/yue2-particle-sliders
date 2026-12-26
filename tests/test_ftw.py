@@ -93,6 +93,7 @@ def test_ftw_trains_the_current_stamp_and_loads_the_archived_one():
 
 def test_ftw_shared_game_full_resume_and_rack(tmp_path, monkeypatch):
     from particle_sliders import joint2
+    from particle_sliders.export_v2 import export_weights, verify_receipt, write_receipt
     from particle_sliders.joint2_game import Joint2Game
     from particle_sliders.lifecycle import SessionConfig, read_packet
 
@@ -134,11 +135,24 @@ def test_ftw_shared_game_full_resume_and_rack(tmp_path, monkeypatch):
     assert all("forward" not in vars(target) for target in projected)
 
     raw = tmp_path / "resumed.safetensors"
+    calibrated = tmp_path / "teacher.safetensors"
     with backend.open(config) as run:
         run.restore(read_packet(tmp_path / "full.pt"))
         run.train(stop_after=2)
         torch.testing.assert_close(run.game.backend.sample(probe), expected, atol=0, rtol=0)
         ftw.write_slider(run, raw)
+        run.checkpoint(tmp_path / "final-full.pt")
+        with export_weights(run.game) as proof:
+            adjusted = run.game.backend.sample(probe)
+            ftw.write_slider(run, calibrated)
+        write_receipt(calibrated, proof)
+        metadata = verify_receipt(calibrated)
+        assert metadata["report"]["num_sites"] == 152
+        assert metadata["report"]["num_groups"] == 1
+        torch.testing.assert_close(run.game.backend.sample(probe), expected, atol=0, rtol=0)
+    with ftw.release_rack(host, [(calibrated, 1.)]) as scale, scale(1.):
+        actual = host.hidden(list(probe.row.neutral_ids), checkpointing=False)[:, -1]
+        torch.testing.assert_close(actual, adjusted, atol=0, rtol=0)
     assert ftw.validate(raw, ftw.MODEL)["format"] == ftw.FORMAT
     from safetensors import safe_open
     from safetensors.torch import load_file
