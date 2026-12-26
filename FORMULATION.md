@@ -2,7 +2,7 @@
 
 > Note: this page describes the archived routed `yue2` backend. Fresh fits now train `particle-joint2-r16-v1` through `yue2-joint2`; see the [README](README.md).
 
-`yue2-particle-sliders` owns YuE2 token packing, prompt cards, and AR adapter wiring for `m-a-p/YuE2-3B`. `particle-sliders-core` is pinned at `34a7273c172cf4d6c3863c7e17137f876519c755`. The installed runtime verifies its complete source lock and the official ParticleGAN 0.20.1 source before opening a response session.
+`yue2-particle-sliders` owns YuE2 token packing, prompt cards, and AR adapter wiring for `m-a-p/YuE2-3B`. `particle-sliders-core` is pinned at `8648327d94919549e57a06978dad1c800f3995f9`. The installed runtime verifies its complete source lock and the official ParticleGAN 0.20.1 source before opening a response session.
 
 `winning_formulation()` and `stamp.require(...)` bind the routed adapter geometry and the Hub stamp `anneal-routed-particle-error-yue2-v1`. The bridge uses shared `RoutedMLP`. The shared engine owns the game and ParticleGAN supplies the public recipe's loss, penalty, prior regularizer and optimizer. The historical exam lives in `analysis/slider2d/yue2_gmix_v2_exam.py`.
 

@@ -2,7 +2,7 @@
 
 Install this checkout in a fresh Python 3.11 or later environment. The current
 `yue2-joint2` backend trains `particle-joint2-r16-v1` on core 0.20.1
-(`34a7273c`) and ParticleGAN 0.20.1 with the `unified_v22` recipe. The same
+(`8648327d`) and ParticleGAN 0.20.1 with the `unified_v22` recipe. The same
 install replays archived cycle28 RAWs through `yue2-anima-v2`.
 
 ```sh

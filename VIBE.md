@@ -53,6 +53,13 @@ histories at four and 24 semantic tokens. The histories come from the exact
 two judged clips. Both captions are evaluated on each distinct retained
 history. YuE2 then fits the shared RAW ParticleGAN adapter.
 
+For fresh 3B and FTW fits, Export v2 groups the histories by song and
+tests a correction to the final up projections on those training responses.
+The full checkpoint and earlier snapshots stay unchanged. The delivered
+`slider.safetensors.export-v2.json` binds the file digest to the accepted
+correction or the decision to keep the original weights (`identity`).
+Distillation uses the delivered slider at its selected strength.
+
 The trainer compares strengths 0.25, 0.5, 0.75 and 1 against Off on the same
 development songs at the final checkpoint. The largest mean gain among intact
 settings wins. Ties go to the lower strength. Playback at 1× applies that choice.
