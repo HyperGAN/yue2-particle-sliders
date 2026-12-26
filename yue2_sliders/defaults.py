@@ -10,7 +10,7 @@ HUB_PROJECT = "ntc-ai/yue2-concept-sliders"
 HUB_SPACE = "spaces/ntc-ai/yue2-concept-sliders"
 WEIGHTS_TREE = "weights/particle-1200-v1"
 
-CORE_PIN = "2ce2b835e326b48d1316dfcc4a9b628a7d84e82c"
+CORE_PIN = "34a7273c172cf4d6c3863c7e17137f876519c755"
 CORE_REPO = "https://github.com/HyperGAN/particle-sliders"
 
 PROJECTIONS = ("q_proj", "k_proj", "v_proj", "o_proj")

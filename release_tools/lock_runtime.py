@@ -5,20 +5,20 @@ import hashlib
 import json
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE_COMMIT = '2ce2b835e326b48d1316dfcc4a9b628a7d84e82c'
+CORE_COMMIT = '34a7273c172cf4d6c3863c7e17137f876519c755'
 
 
 def lock_runtime(destination):
     installed = distribution('particle-sliders-core')
     origin = json.loads(installed.read_text('direct_url.json') or '{}')
-    if (installed.version != '0.20.0'
+    if (installed.version != '0.20.1'
             or origin.get('vcs_info', {}).get('commit_id') != CORE_COMMIT
             or origin.get('url') != 'https://github.com/HyperGAN/particle-sliders.git'
             or origin.get('subdirectory') != 'packages/particle-sliders-core'):
         raise ValueError('install the exact reviewed Particle Sliders core source')
     release = json.loads(installed.locate_file('particle_sliders/engine_release.json').read_text())
-    if release['version'] != '0.20.0':
-        raise ValueError('core must use the published ParticleGAN 0.20.0 release')
+    if release['version'] != '0.20.1':
+        raise ValueError('core must use the published ParticleGAN 0.20.1 release')
     files = (str(path) for path in installed.files or ())
     sources = {name: hashlib.sha256(installed.locate_file(name).read_bytes()).hexdigest()
                for name in files
