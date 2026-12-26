@@ -1,0 +1,197 @@
+{
+  "schema": "particle-slider-modal-boxes-v1",
+  "profiles": {
+    "yue2-3b": {
+      "box": {
+        "gpu": "A10",
+        "cpu": 0.5,
+        "memory": 2560
+      },
+      "workload": {
+        "checkpoint_sha256": "1d55c42c1a9875c34f5d736e15078449992b044e807ce2a138e6cf289a1e59e9",
+        "trainer": "yue2-paired-raw",
+        "size": 47,
+        "sampling_steps": 32,
+        "history_tokens": 4,
+        "training_captions": 2,
+        "model_revision": "14fc6c6f146441b1dd6363fcb2e01e82a6914cb7",
+        "formulation": "anima-2b-v2",
+        "updates": 24,
+        "batch_size": 2,
+        "precision": "bf16",
+        "rank": 16,
+        "max_train_tokens": 47,
+        "sampling": {
+          "adapter": "particle",
+          "pairs": 2,
+          "strength": 1.75,
+          "max_prompt_tokens": 39,
+          "semantic_tokens": 100,
+          "duration_ms": 4000,
+          "sample_rate_hz": 48000,
+          "decoder_sha256": "807ce9d5149fa27c5ad3e6582058469852e908f6c5acc8c8aa338e7ab7751346",
+          "backend": "torch-eager",
+          "cot": "off",
+          "release_before_decode": true,
+          "memory_budget_gib": 14
+        }
+      },
+      "measurement": {
+        "schema": "particle-slider-paired-measurement-v1",
+        "profile_sha256": "54c86d5d9765e22ebac131eabb882b9abd7142db95e6b4420ea2e071b1d3404a",
+        "adapter_sha256": "83227425e4b94a7a9537112fb12c96309fbbf31f4316617735b3cfb829acfbdc",
+        "first_update_seconds": 38.7053,
+        "app_setup_seconds": 1.6756,
+        "launcher_to_first_seconds": 40.3809,
+        "worker_seconds": 143.2533,
+        "app_usd": 0.04288785,
+        "worker_hour_usd": 1.03365,
+        "backprop_seconds": 36.1231,
+        "backprop_timer": "phase",
+        "date_utc": "2026-12-14",
+        "phases": {
+          "setup": {
+            "seconds": 9.3921,
+            "device_peak_mib": 7809,
+            "reserved_peak_mib": 7514,
+            "allocated_peak_mib": 7010
+          },
+          "training": {
+            "seconds": 60.2024,
+            "device_peak_mib": 7809,
+            "reserved_peak_mib": 7514,
+            "allocated_peak_mib": 7388
+          },
+          "control": {
+            "seconds": 16.6527,
+            "device_peak_mib": 7639,
+            "reserved_peak_mib": 7344,
+            "allocated_peak_mib": 7076
+          },
+          "attached": {
+            "seconds": 53.6015,
+            "device_peak_mib": 7639,
+            "reserved_peak_mib": 7344,
+            "allocated_peak_mib": 7076
+          }
+        }
+      },
+      "evidence": {
+        "trial": "yue-a10-12",
+        "scope": "measured_workload",
+        "peak_basis": "sampled_device_mib",
+        "screen": "audio_inconclusive",
+        "changed": 2,
+        "pairs": 2,
+        "neutral_checks": 0,
+        "attached_samples": 2,
+        "teacher_s": 24.0793,
+        "fit_phase_s": 36.1231,
+        "replay_s": 70.2542,
+        "active_s": 33.181,
+        "worker_first_s": 35.8221,
+        "dispatch_s": 2.8832,
+        "backprop_worker_usd": 0.01037185,
+        "replay_worker_usd": 0.02017174,
+        "fit_replay_worker_usd": 0.03054358,
+        "receipt_sha256": "7e05808b31dcada0de424c8945b313acc0a9de45ffa50d169cd41e5e1a2afb01"
+      }
+    },
+    "yue2-ftw-4.6b": {
+      "box": {
+        "gpu": "A10",
+        "cpu": 1,
+        "memory": 2560
+      },
+      "workload": {
+        "checkpoint_sha256": "c996d2905b2e7971e362a615dcdd152cf5cd51e19588f6658bca6068bd2079ae",
+        "trainer": "yue2-paired-raw",
+        "size": 47,
+        "sampling_steps": 32,
+        "history_tokens": 4,
+        "training_captions": 2,
+        "model_revision": "532edc584eb7d3f127980003462b28f07efb4791",
+        "formulation": "particle-joint2-r16-v1",
+        "updates": 24,
+        "batch_size": 2,
+        "precision": "bf16",
+        "rank": 16,
+        "max_train_tokens": 47,
+        "sampling": {
+          "adapter": "particle",
+          "pairs": 2,
+          "strength": 1.75,
+          "max_prompt_tokens": 39,
+          "semantic_tokens": 100,
+          "duration_ms": 4000,
+          "sample_rate_hz": 48000,
+          "decoder_sha256": "807ce9d5149fa27c5ad3e6582058469852e908f6c5acc8c8aa338e7ab7751346",
+          "backend": "torch-eager",
+          "cot": "off",
+          "release_before_decode": true,
+          "memory_budget_gib": 14
+        }
+      },
+      "measurement": {
+        "schema": "particle-slider-paired-measurement-v1",
+        "profile_sha256": "1d068ff5df7f9519a3f1de57eb4abb6586c68df73f2d50f28bf4590127062392",
+        "adapter_sha256": "c1f82ebbe61aadaaf17aab015147e9b3bff3d33bb2374afc8a494a23912725cb",
+        "first_update_seconds": 58.6883,
+        "app_setup_seconds": 3.024,
+        "launcher_to_first_seconds": 61.7123,
+        "worker_seconds": 177.7656,
+        "app_usd": 0.05319619,
+        "worker_hour_usd": 1.0573,
+        "backprop_seconds": 45.7187,
+        "backprop_timer": "phase",
+        "date_utc": "2026-12-14",
+        "phases": {
+          "setup": {
+            "seconds": 8.241,
+            "device_peak_mib": 9961,
+            "reserved_peak_mib": 9666,
+            "allocated_peak_mib": 8927
+          },
+          "training": {
+            "seconds": 74.5629,
+            "device_peak_mib": 9961,
+            "reserved_peak_mib": 9666,
+            "allocated_peak_mib": 9517
+          },
+          "control": {
+            "seconds": 21.176,
+            "device_peak_mib": 9609,
+            "reserved_peak_mib": 9314,
+            "allocated_peak_mib": 9007
+          },
+          "attached": {
+            "seconds": 70.181,
+            "device_peak_mib": 9609,
+            "reserved_peak_mib": 9314,
+            "allocated_peak_mib": 9007
+          }
+        }
+      },
+      "evidence": {
+        "trial": "ftw-a10-07",
+        "scope": "measured_workload",
+        "peak_basis": "sampled_device_mib",
+        "screen": "audio_inconclusive",
+        "changed": 2,
+        "pairs": 2,
+        "neutral_checks": 0,
+        "attached_samples": 2,
+        "teacher_s": 28.8442,
+        "fit_phase_s": 45.7187,
+        "replay_s": 91.3569,
+        "active_s": 43.1981,
+        "worker_first_s": 41.1587,
+        "dispatch_s": 17.5296,
+        "backprop_worker_usd": 0.01342733,
+        "replay_worker_usd": 0.02683101,
+        "fit_replay_worker_usd": 0.04025834,
+        "receipt_sha256": "4bd21a2ebae144b021dd59a14cd95ff5dbcfb88292c62c03db4b8539669bb7c9"
+      }
+    }
+  }
+}

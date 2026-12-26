@@ -1,5 +1,6 @@
 """Bind music vibe training to YuE2's matched AR paths and native decoder."""
 
+from functools import partial
 from pathlib import Path
 
 from . import native_assets as assets
@@ -28,7 +29,7 @@ def teacher_rows(selected):
 
 def host(options, *, check=False):
     from particle_sliders_vibe import digest, file_digest
-    from particle_sliders_vibe.music_native import NativeMusicHost, check_native_sampler
+    from particle_sliders_vibe.music_native import NativeMusicHost, check_native_sampler, write_candidate
     from yue2.storage import resolve_model
     from .merge_sample import _configure_raw_worker
     from .response_runtime import verify_runtime
@@ -71,5 +72,19 @@ def host(options, *, check=False):
                     vae_sha256=digest(assets.sources(vae)),
                     sampler_sha256=file_digest(Path(__file__).with_name("merge_sample.py")),
                     response="native_shared_semantic_history")
+    native = {}
+    if profile == joint2.PROFILE:
+        from .joint2 import BACKEND
+        native = dict(open_fit=BACKEND.open, export=partial(write_candidate, model=MODEL))
     return NativeMusicHost(MODEL, backends[profile] if profile else "yue2", "yue2_sliders.merge_sample", sample, fit, identity,
-                           _configure_raw_worker, teacher_rows, history=True)
+                           _configure_raw_worker, teacher_rows, history=True, **native)
+
+
+
+def main():
+    from particle_sliders_vibe.music_cli import product_main
+    return product_main(MODEL)
+
+
+if __name__ == "__main__":
+    main()

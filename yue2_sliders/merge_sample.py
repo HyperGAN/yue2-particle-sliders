@@ -1,5 +1,6 @@
 """Render a base, single adapter or signed union through YuE2's AR, NAR and VAE."""
 
+import gc
 import json
 import math
 import os
@@ -100,6 +101,69 @@ def _configure_raw_worker():
     torch.backends.cuda.allow_fp16_bf16_reduction_math_sdp(False)
 
 
+def _synthesize(pipe, song, *, tokens, strength, adapter, raw, union, is_ftw, opts, device):
+    """Keep the adapter and the AR model alive through the final synthesis call."""
+    with ExitStack() as stack:
+        def scale(value):
+            return nullcontext()
+
+        if raw:
+            # Both strengths use the same source-bound model and native sampler.
+            from particle_sliders.inference import open_inference
+
+            runtime_opts = {
+                k: v for k, v in opts.items() if k in ("cache_dir", "revision")
+            }
+            runtime_opts["device"] = device
+            from particle_sliders.inference import read_inference
+            paired = None if union else read_inference(adapter)["specification"]["backend"]
+            v2 = paired in ("yue2-joint2", "yue2-anima-v2")
+            if paired == "yue2-joint2":
+                from .joint2 import INFERENCE
+            elif v2:
+                from .anima_v2 import INFERENCE
+            session = stack.enter_context(
+                (open_merged if union else open_inference)(
+                    adapter,
+                    options=runtime_opts,
+                    operation="response",
+                    **({"backend": INFERENCE} if v2 else dict(native_request={"token_ids": [1]})),
+                )
+            )
+            native = session.binding.audio_native if v2 else session.binding.response.__self__
+            if native.backend.dummy or native.backend.identity != pipe.weights["mot"]:
+                raise ValueError(
+                    "YuE2 audio pipeline and native adapter have different model identities"
+                )
+            pipe._model = native.model
+            scale = session.binding.network.scaled
+        elif adapter is not None:
+            runtime = SimpleNamespace(
+                model=pipe._load_model(), dummy=False, identity=pipe.weights["mot"]
+            )
+            rack = ftw.release_rack if is_ftw else release_rack
+            scale = stack.enter_context(rack(runtime, [(adapter, 1.0)]))
+        with scale(strength):
+            plan = pipe.plan(request=song)
+            semantic = pipe.generate_semantic(
+                plan, sampling={"max_tokens": tokens, "min_tokens": tokens}
+            )
+        with scale(0):
+            return semantic, pipe.synthesize(semantic)
+
+
+def release_for_decode(pipe):
+    """Drop the owned AR model before YuE2 can copy its weights to host RAM.
+
+    The caller has finished sampling every latent and exited all adapter scopes.
+    YuE2's decoder loads its own VAE. Leaving a model in the pipeline would
+    make decode() move it to the CPU even though no further AR work remains.
+    """
+    pipe._model = None
+    # Some model callbacks create cycles that outlive the binding scope.
+    gc.collect()
+
+
 def sample(request, *, configure_raw_worker=False):
     import soundfile as sf
     from particle_slider_merging.union import is_union, open_union
@@ -175,57 +239,17 @@ def sample(request, *, configure_raw_worker=False):
         if is_ftw and pipe.weights["mot"] != ftw.MODEL_IDENTITY:
             raise ValueError("Loaded FTW weights differ from the pinned snapshot")
 
-        def scale(value):
-            return nullcontext()
-
-        if raw:
-            # Both strengths use the same source-bound model and native sampler.
-            from particle_sliders.inference import open_inference
-
-            runtime_opts = {
-                k: v for k, v in opts.items() if k in ("cache_dir", "revision")
-            }
-            runtime_opts["device"] = device
-            from particle_sliders.inference import read_inference
-            paired = None if union else read_inference(adapter)["specification"]["backend"]
-            v2 = paired in ("yue2-joint2", "yue2-anima-v2")
-            if paired == "yue2-joint2":
-                from .joint2 import INFERENCE
-            elif v2:
-                from .anima_v2 import INFERENCE
-            session = stack.enter_context(
-                (open_merged if union else open_inference)(
-                    adapter,
-                    options=runtime_opts,
-                    operation="response",
-                    **({"backend": INFERENCE} if v2 else dict(native_request={"token_ids": [1]})),
-                )
-            )
-            native = session.binding.audio_native if v2 else session.binding.response.__self__
-            if native.backend.dummy or native.backend.identity != pipe.weights["mot"]:
-                raise ValueError(
-                    "YuE2 audio pipeline and native adapter have different model identities"
-                )
-            pipe._model = native.model
-            scale = session.binding.network.scaled
-        elif adapter is not None:
-            runtime = SimpleNamespace(
-                model=pipe._load_model(), dummy=False, identity=pipe.weights["mot"]
-            )
-            rack = ftw.release_rack if is_ftw else release_rack
-            scale = stack.enter_context(rack(runtime, [(adapter, 1.0)]))
         song = SongRequest(
             style=style, lyrics=lyrics, seed=int(scene["seed"]), cot="off"
         )
         # YuE2 uses 25 latent frames/s, with one frame for each semantic token.
         tokens = max(1, math.ceil(seconds * 25))
-        with scale(strength):
-            plan = pipe.plan(request=song)
-            semantic = pipe.generate_semantic(
-                plan, sampling={"max_tokens": tokens, "min_tokens": tokens}
-            )
-        with scale(0):
-            audio = pipe.decode(pipe.synthesize(semantic))
+        semantic, latents = _synthesize(
+            pipe, song, tokens=tokens, strength=strength, adapter=adapter, raw=raw,
+            union=union, is_ftw=is_ftw, opts=opts, device=device,
+        )
+        release_for_decode(pipe)
+        audio = pipe.decode(latents)
         with TemporaryDirectory(dir=out.parent) as scratch:
             wav = Path(scratch) / "sample.wav"
             sf.write(wav, audio[: max(1, round(seconds * 48000))], 48000)

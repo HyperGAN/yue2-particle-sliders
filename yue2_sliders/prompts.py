@@ -1,24 +1,16 @@
-"""YuE2 prompt cards. Sound descriptions only; no named-reference syntax."""
+"""YuE2 prompt cards and text validation."""
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import yaml
 
-_NAMED = re.compile(
-    r"\b(?:in the style of|inspired by|sounds like)\b|\S\s+[—–]\s+meaning\b",
-    re.IGNORECASE,
-)
-
 
 def sound_only(text: str) -> str:
-    """Reject named-reference syntax. Prompts must describe the sound itself."""
+    """Keep prompt text intact. Studio handles optional rights reminders."""
     if not isinstance(text, str):
         raise ValueError("Prompt text must be a string")
-    if _NAMED.search(text):
-        raise ValueError("Describe instruments, voice, room and timing; remove named references")
     return text
 
 

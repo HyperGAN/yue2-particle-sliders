@@ -205,11 +205,18 @@ BACKEND = ResponseBackend(
 
 
 def write_slider(run, path):
+    if run.game.completed_steps != run.game.recipe.total_steps:
+        raise ValueError("Export requires a completed FTW fit")
+    return write_candidate(run, path)
+
+
+def write_candidate(run, path):
+    """Write a native FTW checkpoint for internal Vibe comparisons."""
     from safetensors.torch import save_file
 
     game = run.game
-    if game.completed_steps < 1 or game.completed_steps != game.recipe.total_steps:
-        raise ValueError("Export requires a completed FTW fit")
+    if not 0 < game.completed_steps <= game.recipe.total_steps:
+        raise ValueError("Expected an FTW checkpoint within the training budget")
     slider = game.backend.slider
     if not isinstance(game, Joint2Game) or not isinstance(slider, joint2_audio.AudioSlider):
         raise ValueError("FTW joint2 export requires the shared-net training game")
@@ -253,11 +260,12 @@ def validate(path, model):
             (ROUTED_FORMAT, FORMULATION),
             (ROUTED_FORMAT, ARCHIVED_FORMULATION),
         )
-        or (record.get("format") == FORMAT and record.get("geometry") != joint2.geometry())
+        or record.get("pg_version") not in joint2.PG_RAW_VERSIONS
+        or (record.get("format") == FORMAT
+            and record.get("geometry") != joint2.geometry(pg_version=record["pg_version"]))
         or record.get("revision") != REVISION
         or record.get("base") != MODEL_IDENTITY
         or record.get("targets") != paths
-        or record.get("pg_version") != PG_VERSION
         or type(record.get("completed_steps")) is not int
         or record["completed_steps"] < 1
     ):
@@ -320,7 +328,8 @@ def release_rack(runtime, sources):
             raise ValueError("FTW adapters in one rack must share a format and formulation")
         format_name, formulation_name = cohorts.pop()
         if format_name == FORMAT:
-            with joint2_audio.studio_rack(leaves, lambda path: load_shared_slider(runtime, path)) as scaled:
+            from .merge import calibrated
+            with joint2_audio.studio_rack(calibrated(leaves), lambda path: load_shared_slider(runtime, path)) as scaled:
                 yield scaled
             return
         formulation = stamp_for(formulation_name)
