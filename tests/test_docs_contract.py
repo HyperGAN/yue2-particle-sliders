@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 
+from yue2_sliders.ftw import MODEL_ID as FTW_MODEL_ID
 from yue2_sliders.response_runtime import CORE_PIN, PG_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +26,16 @@ def test_readme_links_the_current_response_api():
         PG_VERSION,
     ):
         assert needle in readme
+
+
+def test_notice_names_the_licence_of_every_base_checkpoint():
+    paragraphs = [" ".join(p.split()) for p in _text("NOTICE").split("\n\n")]
+    for model, licence in (
+        ("m-a-p/YuE2-3B", "CC BY-NC 4.0"),
+        ("m-a-p/YuE2-Vae", "CC BY-NC 4.0"),
+        (FTW_MODEL_ID, "CC BY-NC-SA 4.0"),
+    ):
+        assert any(f"`{model}`" in p and licence in p for p in paragraphs), model
 
 
 def test_formulation_keeps_the_shared_api_boundary():
