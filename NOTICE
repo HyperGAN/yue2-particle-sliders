@@ -2,6 +2,10 @@ YuE2 weights (`m-a-p/YuE2-3B`, `m-a-p/YuE2-Vae`) are separate downloads under
 their own license (CC BY-NC 4.0 on the Hub). This repository does not ship
 those weights.
 
+`goldhub/YuE2-RS-FTW-4.6B` by Ruach Studio is a separate download under
+CC BY-NC-SA 4.0 (non-commercial, share alike). Sliders trained on it and shared
+with others carry the same licence.
+
 The official YuE2 runtime is Apache-2.0, pinned at
 `ef1936f2ee39fe8de486a0f47a481c95f8d4da87` in
 https://github.com/multimodal-art-projection/YuE. Install it only for a live
